@@ -38,6 +38,10 @@ func (r *statusRecorder) Flush() {
 	}
 }
 
+// StatusClientClosed follows the convention of nginx: the client was gone before
+// the answer. It is written for the access log only; nobody receives it.
+const StatusClientClosed = 499
+
 // Log returns middleware that logs every request with its status and duration.
 func Log(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

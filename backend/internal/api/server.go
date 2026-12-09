@@ -132,6 +132,13 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrSetupDone):
 		web.Error(w, http.StatusNotFound, "not_found", "Not found.")
 	default:
+		// A client that closed the connection, as a page reload does, cancels the
+		// request. That is its doing, not a failure of the server.
+		if r.Context().Err() != nil {
+			s.log.Debug("client closed the request", "method", r.Method, "path", r.URL.Path)
+			web.Error(w, web.StatusClientClosed, "canceled", "The client closed the request.")
+			return
+		}
 		s.log.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 		web.Error(w, http.StatusInternalServerError, "internal", "Internal server error.")
 	}
