@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.go text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf linguist-generated=true
+package-lock.json text eol=lf linguist-generated=true
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

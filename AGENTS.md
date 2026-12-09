@@ -1,0 +1,105 @@
+# AGENTS.md
+
+Guidance for AI coding agents and contributors working in this repository.
+
+## Project
+
+**Cards** is a self-hosted family kanban board with a calendar and a read-only
+CalDAV feed for iPhone (Calendar and Reminders). One Go binary, SQLite, a
+React single-page app installed as a PWA. It runs on a small VPS behind nginx;
+there is no Docker in production.
+
+- Backend: `backend/` — Go, standard library `net/http`, no web framework.
+- Frontend: `frontend/` — Vite, React, TypeScript, Mantine.
+- Production configs: `infra/prod/` — systemd unit, nginx vhost, install script.
+- Design docs: `docs/` (Russian).
+
+The Go module path is the neutral `cards`; rename it when the repository gets
+its public home.
+
+## Language policy
+
+- Talk to the maintainer in Russian.
+- Code comments, identifiers and commit messages are **English**.
+- UI: Russian is the default locale and English is complete as well. Every
+  user-facing string goes through i18n (`frontend/src/locales/ru.json` and
+  `en.json`); never hard-code UI text in a component.
+- `docs/` and `README.ru.md` are Russian, `README.md` is English.
+
+## Publication rule
+
+The repository must stay ready to be published as open source (MIT, Lex
+Modyanov). Keep it free of private facts:
+
+- No real domains, IP addresses, hostnames, names of the maintainer's other
+  systems, credentials or tokens in any tracked file. Use placeholders such as
+  `cards.example.com`.
+- Local values live only in ignored files (`.env`, `.env.*`).
+- Comments explain the code, never the circumstances of a private installation.
+
+## Commands
+
+```bash
+./dev.sh init && ./dev.sh up      # backend on localhost:8620, Vite dev server on localhost:3000
+./dev.sh down | restart | status | logs
+./check.sh                        # everything CI runs: backend, frontend, secrets
+./check.sh backend|frontend|secrets
+make build test lint              # the same steps one by one
+```
+
+Backend, from `backend/`:
+
+```bash
+go build -o bin/cards ./cmd/cards   # CGO_ENABLED=0 gives a static binary
+go test ./...
+go vet ./...
+go run ./cmd/cards serve
+```
+
+Frontend, from `frontend/`:
+
+```bash
+npm ci
+npm run dev          # proxies /api and /caldav to the backend
+npm run lint         # ESLint, zero warnings
+npm run typecheck
+npm test             # vitest
+npm run build
+```
+
+## Architecture essentials
+
+- nginx terminates TLS and serves the SPA. `/api/` and `/caldav/` are proxied
+  to the Go server on `127.0.0.1:8620`.
+- **iOS starts CalDAV discovery with `PROPFIND /`.** nginx routes WebDAV
+  methods on the root to the backend; serving the SPA there breaks the account
+  setup silently. Keep the `map` in `infra/prod/nginx-cards.conf` and the Vite
+  proxy plugin in sync with this.
+- Data lives in one SQLite file (`CARDS_DATA_DIR/cards.db`); uploaded files in
+  `CARDS_DATA_DIR/files/`.
+- Access: a board, card or event is visible when its `visibility` is `all`
+  (the whole family) or the user is in its member list. Everything visible is
+  editable by every user; only admins manage users.
+- "Done" is a flag on the card (`done_at` plus the list it came from), not a
+  column of the board.
+- CalDAV: `/caldav/events/` is read-only (VEVENT: events and dated cards),
+  `/caldav/tasks/` accepts exactly one kind of write: a VTODO PUT that changes
+  the completion state. Everything else is refused with 403. Never answer a
+  DAV write with 500: iOS would show the edit as saved.
+- Card due times travel as floating local time in VTODO; UTC makes iOS label
+  them "(GMT)". Events use UTC instants, all-day items use `VALUE=DATE`.
+- ETag is the hash of the resource body, `getctag` is the global change
+  counter; both must change whenever the content changes.
+
+## Conventions
+
+- API: JSON under `/api/v1`, errors as `{"error": "<code>", "message": "..."}`.
+  The session lives in an HttpOnly cookie; mutating requests send the
+  `X-CSRF-Token` header.
+- Timestamps are stored as RFC 3339 UTC strings, dates as `YYYY-MM-DD`,
+  card times as `HH:MM` (wall-clock, no zone).
+- Schema changes are new numbered SQL files in `backend/migrations/`; they are
+  embedded and applied at startup.
+- Tests: Go unit and `httptest` tests next to the code; vitest for the
+  frontend. `./check.sh` must be green before every commit.
+- Commits reference one change each and are written in English.

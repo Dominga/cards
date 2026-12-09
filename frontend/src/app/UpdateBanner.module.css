@@ -1,0 +1,14 @@
+.banner {
+  position: fixed;
+  right: calc(var(--mantine-spacing-md) + env(safe-area-inset-right));
+  bottom: calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom));
+  left: calc(var(--mantine-spacing-md) + env(safe-area-inset-left));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.text {
+  flex: 1;
+}

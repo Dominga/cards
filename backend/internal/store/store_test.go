@@ -1,0 +1,156 @@
+package store
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// openTest returns a store in a fresh temporary directory.
+func openTest(t *testing.T) *Store {
+	t.Helper()
+	s, err := Open(context.Background(), filepath.Join(t.TempDir(), "data", "cards.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
+}
+
+func TestOpenAppliesMigrations(t *testing.T) {
+	ctx := context.Background()
+	s := openTest(t)
+
+	// Every table of the schema exists and is empty on a fresh database.
+	rows, err := s.db.QueryContext(ctx, `SELECT name FROM sqlite_master
+		WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
+	if err != nil {
+		t.Fatalf("list tables: %v", err)
+	}
+	var tables []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		tables = append(tables, name)
+	}
+	rows.Close()
+
+	want := []string{
+		"attachments", "board_members", "boards", "card_labels", "card_members", "cards",
+		"checklist_items", "event_members", "events", "kv", "labels", "lists", "schema_migrations",
+		"sessions", "users",
+	}
+	if len(tables) != len(want) {
+		t.Fatalf("got %d tables (%v), want %d", len(tables), tables, len(want))
+	}
+	for i := range want {
+		if tables[i] != want[i] {
+			t.Errorf("table %d = %q, want %q", i, tables[i], want[i])
+		}
+	}
+
+	var applied int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&applied); err != nil {
+		t.Fatal(err)
+	}
+	if applied != 1 {
+		t.Errorf("applied migrations = %d, want 1", applied)
+	}
+}
+
+func TestOpenIsIdempotent(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "cards.db")
+
+	first, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("first Open: %v", err)
+	}
+	if err := first.SetKV(ctx, "probe", "kept"); err != nil {
+		t.Fatal(err)
+	}
+	first.Close()
+
+	second, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("second Open: %v", err)
+	}
+	defer second.Close()
+
+	// Opening again neither fails nor resets existing data.
+	value, ok, err := second.GetKV(ctx, "probe")
+	if err != nil || !ok || value != "kept" {
+		t.Errorf("kv after reopen = (%q, %v, %v), want (\"kept\", true, nil)", value, ok, err)
+	}
+}
+
+func TestOpenSetsPragmas(t *testing.T) {
+	ctx := context.Background()
+	s := openTest(t)
+
+	var journal string
+	if err := s.db.QueryRowContext(ctx, `PRAGMA journal_mode`).Scan(&journal); err != nil {
+		t.Fatal(err)
+	}
+	if journal != "wal" {
+		t.Errorf("journal_mode = %q, want wal", journal)
+	}
+
+	var foreignKeys int
+	if err := s.db.QueryRowContext(ctx, `PRAGMA foreign_keys`).Scan(&foreignKeys); err != nil {
+		t.Fatal(err)
+	}
+	if foreignKeys != 1 {
+		t.Errorf("foreign_keys = %d, want 1", foreignKeys)
+	}
+}
+
+func TestSyncSeqCountsChanges(t *testing.T) {
+	ctx := context.Background()
+	s := openTest(t)
+
+	seq, err := s.SyncSeq(ctx)
+	if err != nil || seq != 0 {
+		t.Fatalf("initial sync seq = (%d, %v), want (0, nil)", seq, err)
+	}
+
+	for i := int64(1); i <= 3; i++ {
+		tx, err := s.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := TouchSync(ctx, tx); err != nil {
+			tx.Rollback()
+			t.Fatal(err)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		if seq, err := s.SyncSeq(ctx); err != nil || seq != i {
+			t.Errorf("sync seq after change %d = (%d, %v), want (%d, nil)", i, seq, err, i)
+		}
+	}
+}
+
+func TestOpenRejectsBadPath(t *testing.T) {
+	// A path under a regular file cannot become a directory.
+	file := filepath.Join(t.TempDir(), "file")
+	if err := writeFile(file); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(context.Background(), filepath.Join(file, "sub", "cards.db")); err == nil {
+		t.Fatal("Open under a file succeeded, want an error")
+	}
+}
+
+// writeFile creates an empty file at path.
+func writeFile(path string) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}

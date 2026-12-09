@@ -1,0 +1,36 @@
+# Go
+/backend/bin/
+/backend/data/
+*.test
+*.out
+coverage.txt
+
+# Node
+/frontend/node_modules/
+/frontend/dist/
+/frontend/dev-dist/
+/frontend/.vite/
+*.tsbuildinfo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+dev-secrets.env
+
+# Runtime data
+/data/
+/backup/
+/run/
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Editor, OS and AI tooling
+.idea/
+.vscode/
+.zcode/
+.qwen/
+.claude/
+.DS_Store

@@ -1,0 +1,46 @@
+{
+  "app": {
+    "name": "Cards",
+    "tagline": "Family board and calendar"
+  },
+  "common": {
+    "loading": "Loading…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "add": "Add",
+    "back": "Back",
+    "search": "Search",
+    "error": "Something went wrong",
+    "retry": "Retry",
+    "yes": "Yes",
+    "no": "No",
+    "name": "Name",
+    "description": "Description",
+    "optional": "optional",
+    "areYouSure": "Are you sure?"
+  },
+  "nav": {
+    "boards": "Boards",
+    "calendar": "Calendar",
+    "profile": "Profile",
+    "admin": "Administration",
+    "users": "Users",
+    "menu": "Menu",
+    "logout": "Log out"
+  },
+  "errors": {
+    "network": "The server is unreachable. Check your connection.",
+    "unauthorized": "Please sign in again.",
+    "forbidden": "You do not have enough rights.",
+    "notFound": "Not found.",
+    "unknown": "Server error. Try again."
+  },
+  "pwa": {
+    "updateAvailable": "A new version is available.",
+    "update": "Update",
+    "later": "Later"
+  }
+}
