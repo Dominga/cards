@@ -2,9 +2,13 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"cards/migrations"
 )
 
 // openTest returns a store in a fresh temporary directory.
@@ -52,12 +56,68 @@ func TestOpenAppliesMigrations(t *testing.T) {
 		}
 	}
 
+	// Every embedded migration is recorded exactly once.
+	names, err := fs.Glob(migrations.FS, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
 	var applied int
 	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&applied); err != nil {
 		t.Fatal(err)
 	}
-	if applied != 1 {
-		t.Errorf("applied migrations = %d, want 1", applied)
+	if applied != len(names) {
+		t.Errorf("applied migrations = %d, want %d", applied, len(names))
+	}
+}
+
+func TestOpenUpgradesAnOlderDatabase(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "cards.db")
+
+	// A database as the first release left it: sessions without last_seen_at.
+	old, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := migrations.FS.ReadFile("0001_init.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.ExecContext(ctx, string(first)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.ExecContext(ctx, `CREATE TABLE schema_migrations (
+		version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.ExecContext(ctx, `INSERT INTO schema_migrations (version, name, applied_at)
+		VALUES (1, '0001_init.sql', '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.ExecContext(ctx, `INSERT INTO users (id, username, password_hash, created_at)
+		VALUES (1, 'admin', 'hash', '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.ExecContext(ctx, `INSERT INTO sessions (id, user_id, csrf, created_at, expires_at)
+		VALUES ('session', 1, 'csrf', '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+
+	// Opening applies what is missing and keeps the data.
+	s, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("Open an older database: %v", err)
+	}
+	defer s.Close()
+
+	// The session from before is still there and has the new column.
+	sess, err := s.SessionByID(ctx, "session")
+	if err != nil {
+		t.Fatalf("session after the upgrade: %v", err)
+	}
+	if sess.LastSeenAt != "" || sess.User.Username != "admin" {
+		t.Errorf("session after the upgrade = %+v (user %s)", sess, sess.User.Username)
 	}
 }
 

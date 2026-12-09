@@ -11,6 +11,7 @@ import (
 	"os"
 	"time"
 
+	"cards/internal/api"
 	"cards/internal/config"
 	"cards/internal/store"
 	"cards/internal/web"
@@ -26,7 +27,7 @@ type App struct {
 }
 
 // New opens storage and builds the HTTP handler.
-func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error) {
+func New(ctx context.Context, cfg config.Config, log *slog.Logger, version string) (*App, error) {
 	st, err := store.Open(ctx, cfg.DBPath())
 	if err != nil {
 		return nil, err
@@ -35,11 +36,22 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		st.Close()
 		return nil, fmt.Errorf("create files directory: %w", err)
 	}
+	if err := prepareFirstRun(ctx, st, cfg, log); err != nil {
+		st.Close()
+		return nil, err
+	}
+	if !cfg.IsProduction() {
+		if err := seedDevelopment(ctx, st, log); err != nil {
+			st.Close()
+			return nil, fmt.Errorf("seed development data: %w", err)
+		}
+	}
 
 	a := &App{cfg: cfg, log: log, store: st}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", a.health)
+	api.New(st, cfg, log, version).Mount(mux)
 
 	a.handler = web.Log(log, web.Recover(log, mux))
 	return a, nil
@@ -79,6 +91,8 @@ func (a *App) Run(ctx context.Context) error {
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
+	go a.housekeeping(ctx)
+
 	a.log.Info("cards is listening", "addr", a.cfg.Addr, "env", a.cfg.Env)
 
 	select {
@@ -93,6 +107,29 @@ func (a *App) Run(ctx context.Context) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+// housekeeping removes ended sessions once a day while the server runs.
+func (a *App) housekeeping(ctx context.Context) {
+	ticker := time.NewTicker(24 * time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			n, err := a.store.DeleteExpiredSessions(ctx, store.Now())
+			if err != nil {
+				if ctx.Err() == nil {
+					a.log.Error("could not remove expired sessions", "err", err)
+				}
+				continue
+			}
+			if n > 0 {
+				a.log.Info("removed expired sessions", "count", n)
+			}
+		}
+	}
 }
 
 // NewLogger builds the application logger from the configuration.

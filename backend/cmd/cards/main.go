@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -10,17 +11,20 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"cards/internal/app"
+	"cards/internal/auth"
 	"cards/internal/config"
+	"cards/internal/store"
 )
 
 // version is set at build time with -ldflags "-X main.version=v1.2.3".
 var version = "dev"
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout); err != nil {
+	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
 		if errors.Is(err, errUsage) {
 			fmt.Fprintln(os.Stderr, "Run `cards help` for usage.")
 		} else {
@@ -32,15 +36,21 @@ func main() {
 
 var errUsage = errors.New("invalid usage")
 
-func run(args []string, stdout io.Writer) error {
+func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) == 0 {
 		usage(stdout)
 		return errUsage
 	}
-	cmd := args[0]
+	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "serve":
 		return serve()
+	case "adduser":
+		return addUser(rest, stdin, stdout)
+	case "passwd":
+		return passwd(rest, stdin, stdout)
+	case "setup-token":
+		return setupToken(stdout)
 	case "version", "-v", "--version":
 		fmt.Fprintf(stdout, "cards %s\n", version)
 		return nil
@@ -53,12 +63,17 @@ func run(args []string, stdout io.Writer) error {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprint(w, `Cards — family kanban board with calendar and CalDAV for iPhone
+	fmt.Fprint(w, `Cards: family kanban board with a calendar and CalDAV for iPhone
 
 Usage:
-  cards serve    Run the server (configured by CARDS_* environment variables)
-  cards version  Print the version
-  cards help     Show this message
+  cards serve        Run the server (configured by CARDS_* environment variables)
+  cards adduser      Create a user:  -name NAME [-display NAME] [-admin] -password-stdin | -password PASS
+  cards passwd       Set a password: -name NAME -password-stdin | -password PASS
+  cards setup-token  Print the one-time token that creates the first admin
+  cards version      Print the version
+  cards help         Show this message
+
+The password may also come from the CARDS_PASSWORD environment variable.
 `)
 }
 
@@ -79,7 +94,7 @@ func serve() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	a, err := app.New(ctx, cfg, log)
+	a, err := app.New(ctx, cfg, log, version)
 	if err != nil {
 		return err
 	}
@@ -91,4 +106,137 @@ func serve() error {
 	}
 	log.Info("server stopped")
 	return nil
+}
+
+// userOptions are the flags shared by the user commands.
+type userOptions struct {
+	Username    string
+	Password    string
+	DisplayName string
+	IsAdmin     bool
+}
+
+// parseUserFlags parses "-name", "-password", "-password-stdin", "-display"
+// and "-admin". The password comes from -password, from the first line of
+// stdin, or from the CARDS_PASSWORD environment variable, in that order.
+func parseUserFlags(command string, args []string, stdin io.Reader) (userOptions, error) {
+	fs := flag.NewFlagSet(command, flag.ContinueOnError)
+	name := fs.String("name", "", "user name")
+	password := fs.String("password", "", "password (prefer -password-stdin)")
+	passwordStdin := fs.Bool("password-stdin", false, "read the password from the first line of stdin")
+	display := fs.String("display", "", "display name")
+	admin := fs.Bool("admin", false, "make the user an administrator")
+	if err := fs.Parse(args); err != nil {
+		return userOptions{}, errUsage
+	}
+
+	opts := userOptions{
+		Username:    auth.NormalizeUsername(*name),
+		DisplayName: strings.TrimSpace(*display),
+		IsAdmin:     *admin,
+	}
+	switch {
+	case *passwordStdin:
+		line, _ := bufio.NewReader(stdin).ReadString('\n')
+		opts.Password = strings.TrimRight(line, "\r\n")
+	case *password != "":
+		opts.Password = *password
+	default:
+		opts.Password = os.Getenv("CARDS_PASSWORD")
+	}
+	return opts, nil
+}
+
+// withStore loads the configuration, opens storage and calls fn with it.
+func withStore(fn func(ctx context.Context, cfg config.Config, st *store.Store) error) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(context.Background(), cfg.DBPath())
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	return fn(context.Background(), cfg, st)
+}
+
+// addUser creates a user from the command line, for installations and recoveries.
+func addUser(args []string, stdin io.Reader, stdout io.Writer) error {
+	opts, err := parseUserFlags("adduser", args, stdin)
+	if err != nil {
+		return err
+	}
+	if err := auth.ValidateUsername(opts.Username); err != nil {
+		return err
+	}
+	hash, err := auth.HashPassword(opts.Password)
+	if err != nil {
+		return err
+	}
+
+	err = withStore(func(ctx context.Context, _ config.Config, st *store.Store) error {
+		return st.CreateUser(ctx, &store.User{
+			Username:       opts.Username,
+			DisplayName:    opts.DisplayName,
+			IsAdmin:        opts.IsAdmin,
+			Locale:         store.DefaultLocale,
+			RemindersScope: store.ScopeAll,
+		}, hash)
+	})
+	if errors.Is(err, store.ErrConflict) {
+		return fmt.Errorf("user %q already exists", opts.Username)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "User %q created.\n", opts.Username)
+	return nil
+}
+
+// passwd sets the password of an existing user and ends their sessions.
+func passwd(args []string, stdin io.Reader, stdout io.Writer) error {
+	opts, err := parseUserFlags("passwd", args, stdin)
+	if err != nil {
+		return err
+	}
+	hash, err := auth.HashPassword(opts.Password)
+	if err != nil {
+		return err
+	}
+
+	return withStore(func(ctx context.Context, _ config.Config, st *store.Store) error {
+		user, err := st.UserByUsername(ctx, opts.Username)
+		if errors.Is(err, store.ErrNotFound) {
+			return fmt.Errorf("user %q does not exist", opts.Username)
+		}
+		if err != nil {
+			return err
+		}
+		if err := st.SetPassword(ctx, user.ID, hash, ""); err != nil {
+			return err
+		}
+		fmt.Fprintf(stdout, "Password of %q changed, their sessions are ended.\n", opts.Username)
+		return nil
+	})
+}
+
+// setupToken prints the token that creates the first admin, creating it when needed.
+func setupToken(stdout io.Writer) error {
+	return withStore(func(ctx context.Context, cfg config.Config, st *store.Store) error {
+		required, err := st.SetupRequired(ctx)
+		if err != nil {
+			return err
+		}
+		if !required {
+			fmt.Fprintln(stdout, "Setup is complete: an admin already exists.")
+			return nil
+		}
+		token, err := st.EnsureSetupToken(ctx, cfg.SetupToken)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(stdout, token)
+		return nil
+	})
 }
