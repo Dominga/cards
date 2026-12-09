@@ -5,6 +5,7 @@
   },
   "common": {
     "loading": "Loading…",
+    "required": "Required",
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
@@ -13,30 +14,103 @@
     "add": "Add",
     "back": "Back",
     "search": "Search",
-    "error": "Something went wrong",
     "retry": "Retry",
     "yes": "Yes",
     "no": "No",
     "name": "Name",
     "description": "Description",
     "optional": "optional",
-    "areYouSure": "Are you sure?"
+    "saved": "Saved."
   },
   "nav": {
     "boards": "Boards",
     "calendar": "Calendar",
     "profile": "Profile",
-    "admin": "Administration",
     "users": "Users",
     "menu": "Menu",
-    "logout": "Log out"
+    "logout": "Log out",
+    "accountMenu": "Account menu"
   },
   "errors": {
     "network": "The server is unreachable. Check your connection.",
     "unauthorized": "Please sign in again.",
     "forbidden": "You do not have enough rights.",
     "notFound": "Not found.",
-    "unknown": "Server error. Try again."
+    "unknown": "It did not work. Try again.",
+    "rateLimited": "Too many attempts. Wait a little.",
+    "weakPassword": "The password must be between 8 and 128 characters."
+  },
+  "auth": {
+    "title": "Sign in",
+    "username": "User name",
+    "password": "Password",
+    "submit": "Sign in",
+    "errors": {
+      "invalidCredentials": "Wrong user name or password."
+    }
+  },
+  "setup": {
+    "title": "First run",
+    "intro": "Create the administrator. The server printed the setup token to its log at startup; `cards setup-token` prints it again.",
+    "token": "Setup token",
+    "displayName": "Your name",
+    "submit": "Create administrator",
+    "errors": {
+      "invalidToken": "Wrong setup token. It is printed in the server log.",
+      "passwordMismatch": "The passwords do not match."
+    }
+  },
+  "shell": {
+    "you": "You",
+    "roleAdmin": "Administrator"
+  },
+  "profile": {
+    "title": "Profile",
+    "account": "Account",
+    "displayName": "Name",
+    "username": "User name",
+    "language": "Language",
+    "languageLabel": "Interface language",
+    "reminders": "Reminders on iPhone",
+    "remindersScope": "Show in Reminders",
+    "remindersAll": "Every dated card I can see",
+    "remindersMine": "Only the cards I am a member of",
+    "password": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Repeat the new password",
+    "passwordSubmit": "Change password",
+    "passwordChanged": "Password changed. Other devices have to sign in again.",
+    "errors": {
+      "wrongPassword": "The current password is wrong.",
+      "passwordMismatch": "The passwords do not match."
+    }
+  },
+  "users": {
+    "title": "Users",
+    "intro": "Every family member has their own account. It is also what connects the iPhone.",
+    "add": "Add user",
+    "create": "Create",
+    "username": "User name",
+    "usernameHint": "Letters, digits, dot, dash, underscore; at least 3 characters",
+    "displayName": "Name",
+    "password": "Password",
+    "newPassword": "New password",
+    "newPasswordHint": "Leave empty to keep the current one",
+    "admin": "Administrator",
+    "adminHint": "Can manage users",
+    "disabled": "Disabled",
+    "disabledHint": "Cannot sign in",
+    "you": "You",
+    "statusActive": "Active",
+    "statusDisabled": "Disabled",
+    "confirmDelete": "Delete user {{name}}? Their cards and events stay.",
+    "errors": {
+      "taken": "This user name is already taken.",
+      "username": "Invalid user name: letters, digits, dot, dash, underscore, at least 3 characters.",
+      "lastAdmin": "The last administrator cannot be demoted, disabled or deleted.",
+      "passwordRequired": "Set a password."
+    }
   },
   "pwa": {
     "updateAvailable": "A new version is available.",

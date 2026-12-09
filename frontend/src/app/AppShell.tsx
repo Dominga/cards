@@ -1,9 +1,28 @@
-import { AppShell as MantineAppShell, Burger, Group, NavLink, Text } from '@mantine/core';
+import {
+  AppShell as MantineAppShell,
+  Avatar,
+  Burger,
+  Group,
+  Menu,
+  NavLink,
+  Text,
+  UnstyledButton,
+} from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconCalendar, IconLayoutBoard, IconUser } from '@tabler/icons-react';
+import {
+  IconChevronDown,
+  IconLayoutBoard,
+  IconLogout,
+  IconUser,
+  IconUsers,
+} from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import { NavLink as RouterNavLink, Outlet, useLocation } from 'react-router';
+import { NavLink as RouterNavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+
+import { useLogout, useSession } from '@/shared/api/queries';
+import { initials } from '@/shared/lib/name';
+import { leaveFor } from '@/shared/lib/navigation';
 
 import classes from './AppShell.module.css';
 
@@ -11,6 +30,7 @@ import classes from './AppShell.module.css';
 export function AppShell() {
   const [opened, { toggle, close }] = useDisclosure(false);
   const { t } = useTranslation();
+  const { user } = useSession();
 
   return (
     <MantineAppShell
@@ -19,19 +39,24 @@ export function AppShell() {
       padding="md"
     >
       <MantineAppShell.Header className="safe-top">
-        <Group h="100%" px="md" gap="sm" wrap="nowrap">
-          <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t('nav.menu')} />
-          <Text fw={600} size="lg" className={classes.brand}>
-            {t('app.name')}
-          </Text>
+        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap">
+            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t('nav.menu')} />
+            <Text fw={600} size="lg" className={classes.brand}>
+              {t('app.name')}
+            </Text>
+          </Group>
+          {user && <AccountMenu name={user.display_name || user.username} isAdmin={user.is_admin} />}
         </Group>
       </MantineAppShell.Header>
 
       <MantineAppShell.Navbar className="safe-x">
         <MantineAppShell.Section grow p="sm">
           <NavItem to="/" icon={<IconLayoutBoard stroke={1.6} />} label={t('nav.boards')} onClick={close} />
-          <NavItem to="/calendar" icon={<IconCalendar stroke={1.6} />} label={t('nav.calendar')} onClick={close} />
           <NavItem to="/profile" icon={<IconUser stroke={1.6} />} label={t('nav.profile')} onClick={close} />
+          {user?.is_admin && (
+            <NavItem to="/admin/users" icon={<IconUsers stroke={1.6} />} label={t('nav.users')} onClick={close} />
+          )}
         </MantineAppShell.Section>
       </MantineAppShell.Navbar>
 
@@ -65,5 +90,65 @@ function NavItem({ to, icon, label, onClick }: NavItemProps) {
       variant="subtle"
       mb={4}
     />
+  );
+}
+
+type AccountMenuProps = {
+  name: string;
+  isAdmin: boolean;
+};
+
+/** The signed-in user at the right of the header: profile, users, sign out. */
+function AccountMenu({ name, isAdmin }: AccountMenuProps) {
+  const { t } = useTranslation();
+  const logout = useLogout();
+  const navigate = useNavigate();
+
+  // Signing out loads the login page afresh even when the request failed: the
+  // next page load shows whether the session is still alive, nothing of the user
+  // who left stays in memory, and the next person starts from the boards.
+  const onLogout = async () => {
+    try {
+      await logout.mutateAsync();
+    } catch {
+      // Left for the next page load to sort out.
+    }
+    leaveFor('/login');
+  };
+
+  return (
+    <Menu position="bottom-end" withinPortal>
+      <Menu.Target>
+        <UnstyledButton aria-label={t('nav.accountMenu')}>
+          <Group gap="xs" wrap="nowrap">
+            <Avatar size="sm" color="blue">
+              {initials(name)}
+            </Avatar>
+            <Text size="sm" visibleFrom="sm">
+              {name}
+            </Text>
+            <IconChevronDown size={14} />
+          </Group>
+        </UnstyledButton>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Label>
+          {name}
+          {isAdmin ? ` · ${t('shell.roleAdmin')}` : ''}
+        </Menu.Label>
+        <Menu.Item leftSection={<IconUser stroke={1.8} size={16} />} onClick={() => navigate('/profile')}>
+          {t('nav.profile')}
+        </Menu.Item>
+        {isAdmin && (
+          <Menu.Item leftSection={<IconUsers stroke={1.8} size={16} />} onClick={() => navigate('/admin/users')}>
+            {t('nav.users')}
+          </Menu.Item>
+        )}
+        <Menu.Divider />
+        <Menu.Item leftSection={<IconLogout stroke={1.8} size={16} />} onClick={() => void onLogout()}>
+          {t('nav.logout')}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 }

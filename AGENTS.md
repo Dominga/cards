@@ -95,11 +95,23 @@ npm run build
 
 - API: JSON under `/api/v1`, errors as `{"error": "<code>", "message": "..."}`.
   The session lives in an HttpOnly cookie; mutating requests send the
-  `X-CSRF-Token` header.
+  `X-CSRF-Token` header. `GET /api/v1/meta` returns the signed-in user together
+  with that token: the client keeps nothing of the session between page loads.
+- A request whose client went away is answered with 499 and is not an error.
 - Timestamps are stored as RFC 3339 UTC strings, dates as `YYYY-MM-DD`,
   card times as `HH:MM` (wall-clock, no zone).
 - Schema changes are new numbered SQL files in `backend/migrations/`; they are
-  embedded and applied at startup.
+  embedded and applied at startup. Never edit a migration that was released,
+  and mind local databases created from the files already on disk.
+- The i18n namespace is typed as the Russian dictionary: a misspelled key and a
+  missing English key are compile errors. Texts chosen at runtime (error
+  messages) are typed as `ErrorKey`, not `string`.
+- Signing out reloads the page (`leaveFor`); the client does not drop the
+  session by itself, because the redirect of a protected page remembers the
+  address for the next sign-in.
 - Tests: Go unit and `httptest` tests next to the code; vitest for the
-  frontend. `./check.sh` must be green before every commit.
+  frontend. `./check.sh` must be green before every commit. Frontend tests
+  that send mutations take the session from `/meta`, as a page load does.
+  jsdom runs no transitions: an opened Mantine dropdown stays hidden to role
+  queries (look it up with `hidden: true`) and a `Select` is driven by keys.
 - Commits reference one change each and are written in English.

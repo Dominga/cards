@@ -20,8 +20,12 @@ export function setCsrfToken(token: string | null): void {
   csrfToken = token;
 }
 
-export function getCsrfToken(): string | null {
-  return csrfToken;
+// Called when a request made with a session is answered with 401: the cookie
+// has expired or was revoked.
+let onUnauthorized: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorized = handler;
 }
 
 type Options = Omit<RequestInit, 'body'> & { body?: unknown };
@@ -29,6 +33,7 @@ type Options = Omit<RequestInit, 'body'> & { body?: unknown };
 /** Calls the JSON API. Throws ApiError for any non-2xx answer. */
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const method = options.method ?? 'GET';
+  const hadSession = csrfToken !== null;
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
   if (options.body !== undefined && !(options.body instanceof FormData)) {
@@ -59,6 +64,10 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     }
   }
   if (!response.ok) {
+    if (response.status === 401 && hadSession) {
+      setCsrfToken(null);
+      onUnauthorized?.();
+    }
     const error = body as { error?: string; message?: string } | null;
     throw new ApiError(response.status, error?.error ?? 'http', error?.message ?? response.statusText);
   }
@@ -75,16 +84,3 @@ export const post = <T>(path: string, body?: unknown) => api<T>(path, { method: 
 export const patch = <T>(path: string, body?: unknown) => api<T>(path, { method: 'PATCH', body });
 export const put = <T>(path: string, body?: unknown) => api<T>(path, { method: 'PUT', body });
 export const del = <T>(path: string) => api<T>(path, { method: 'DELETE' });
-
-/** Maps an unknown failure to a translation key of the `errors` group. */
-export function errorKey(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.status === 401) return 'errors.unauthorized';
-    if (error.status === 403) return 'errors.forbidden';
-    if (error.status === 404) return 'errors.notFound';
-    if (error.status >= 500) return 'errors.unknown';
-    return 'errors.unknown';
-  }
-  if (error instanceof TypeError) return 'errors.network';
-  return 'errors.unknown';
-}

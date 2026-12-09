@@ -9,14 +9,17 @@ export const DEFAULT_LOCALE = 'ru';
 export const locales = ['ru', 'en'] as const;
 export type Locale = (typeof locales)[number];
 
-// Typing both dictionaries as the shape of the Russian one makes a missing or
-// misspelled English key a compile error.
+// Typing the namespace as the shape of the Russian dictionary makes a misspelled
+// key a compile error wherever `t` is called.
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'translation';
-    resources: { ru: typeof ru; en: typeof ru };
+    resources: { translation: typeof ru };
   }
 }
+
+// The English dictionary must have every key of the Russian one with the same kind of value.
+const english: typeof ru = en;
 
 export function isLocale(value: string | null | undefined): value is Locale {
   return (locales as readonly string[]).includes(value ?? '');
@@ -30,7 +33,7 @@ export function initialLocale(): Locale {
 
 export async function initI18n(): Promise<void> {
   await i18n.use(initReactI18next).init({
-    resources: { ru: { translation: ru }, en: { translation: en } },
+    resources: { ru: { translation: ru }, en: { translation: english } },
     lng: initialLocale(),
     fallbackLng: DEFAULT_LOCALE,
     interpolation: { escapeValue: false },
