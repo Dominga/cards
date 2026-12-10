@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was asked for with nginx stopped, and a renewal needed port 80 free: it
   failed as long as nginx ran, and the certificate would have run out after
   its ninety days.
+- `caldav-check` left its test event on the calendar of the account it ran
+  with. It takes the event away with its board, however the check ends.
 
 ## [0.1.0] - 2026-12-10
 

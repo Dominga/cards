@@ -58,13 +58,20 @@ func TestTheCheckPassesAgainstTheServer(t *testing.T) {
 	if strings.Contains(out.String(), "FAIL") || !strings.Contains(out.String(), "CalDAV check passed") {
 		t.Errorf("the check did not pass:\n%s", out.String())
 	}
-	// The board of the check is gone.
+	// The board of the check is gone, and so is its event.
 	boards, err := st.Boards(t.Context(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(boards) != 0 {
 		t.Errorf("the check left %d board behind", len(boards))
+	}
+	events, err := st.Events(t.Context(), 1, "1970-01-01T00:00:00Z", "9999-12-31T00:00:00Z", "1970-01-01", "9999-12-31")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 0 {
+		t.Errorf("the check left %d events behind", len(events))
 	}
 }
 

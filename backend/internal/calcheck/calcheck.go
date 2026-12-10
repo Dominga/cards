@@ -133,9 +133,11 @@ type check struct {
 	// the addresses of its card and its event on the calendars.
 	board int64
 	// cardID is the card of the check on the board; task is its address among
-	// the reminders, onCalendar the same card on the calendar; event is the
-	// address of the event.
+	// the reminders, onCalendar the same card on the calendar; eventID is the
+	// event of the check, which stands on its own and so goes away on its own,
+	// and event is its address.
 	cardID     int64
+	eventID    int64
 	task       string
 	onCalendar string
 	event      string
@@ -413,29 +415,38 @@ func (c *check) makeBoard(ctx context.Context) error {
 			if i == 0 {
 				return fmt.Errorf("could not make the board of the check: %w", err)
 			}
-			c.board = board.ID
+			c.board, c.eventID = board.ID, event.ID
 			c.removeBoard(ctx)
 			return fmt.Errorf("could not fill the board of the check: %w", err)
 		}
 	}
-	c.board, c.cardID = board.ID, card.ID
+	c.board, c.cardID, c.eventID = board.ID, card.ID, event.ID
 	c.task = tasksPath + ics.Resource(ics.CardUID(card.ID))
 	c.onCalendar = eventsPath + ics.Resource(ics.CardUID(card.ID))
 	c.event = eventsPath + ics.Resource(ics.EventUID(event.ID))
 	return nil
 }
 
-// removeBoard takes the board of the check away again and signs out. It is
-// called when the walk ends, however it ends.
+// removeBoard takes the board and the event of the check away again and signs
+// out. It is called when the walk ends, however it ends, and takes what it is
+// given even when the other part is already gone.
 func (c *check) removeBoard(ctx context.Context) {
-	if c.board == 0 {
+	board, event := c.board, c.eventID
+	c.board, c.eventID = 0, 0
+	if board == 0 && event == 0 {
 		return
 	}
-	board := c.board
-	c.board = 0
-	err := c.call(ctx, http.MethodDelete, fmt.Sprintf("/api/v1/boards/%d", board), nil, nil)
+	var failed error
+	if board != 0 {
+		failed = c.call(ctx, http.MethodDelete, fmt.Sprintf("/api/v1/boards/%d", board), nil, nil)
+	}
+	if event != 0 {
+		if err := c.call(ctx, http.MethodDelete, fmt.Sprintf("/api/v1/events/%d", event), nil, nil); failed == nil {
+			failed = err
+		}
+	}
 	_ = c.call(ctx, http.MethodPost, "/api/v1/auth/logout", nil, nil)
-	c.step(err == nil, "the board of the check is removed", "%v", err)
+	c.step(failed == nil, "the board and the event of the check are removed", "%v", failed)
 }
 
 // card is the card of the check as the app shows it.
