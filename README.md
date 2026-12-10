@@ -3,10 +3,17 @@
 Self-hosted family kanban board with a calendar and a read-only CalDAV feed for
 iPhone. One Go binary, SQLite, a React single-page app installed as a PWA.
 
-> Work in progress. The feature list below describes the goal, not the current
-> state; see the [changelog](CHANGELOG.md) for what is already done.
->
-> [Русская версия README](README.ru.md)
+[Русская версия README](README.ru.md)
+
+## Screenshots
+
+![Board](docs/screenshots/board-en.png)
+
+![Card](docs/screenshots/card-en.png)
+
+![Calendar](docs/screenshots/calendar-en.png)
+
+![Connecting an iPhone](docs/screenshots/iphone-en.png)
 
 ## Features
 
@@ -23,6 +30,20 @@ iPhone. One Go binary, SQLite, a React single-page app installed as a PWA.
   cards with a due date show up in Reminders. The phone only reads, with one
   exception: marking a reminder as completed marks the card as done.
 - Installable PWA (Add to Home Screen), Russian and English UI.
+
+## iPhone
+
+The Calendar and the Reminders of an iPhone read the board over CalDAV. The
+profile page of the app shows the address of the calendars together with the
+steps of the setup, which end with the name and the password of the account.
+Set `CARDS_PUBLIC_URL` in production: the address comes from it, and every
+object carries a link to its event or card.
+
+Events and open cards with dates appear in Calendar, cards with a due date in
+Reminders. The phone changes one thing: a reminder ticked there marks the card
+done, and unticking it opens the card back. Anything else the phone sends is
+answered, but the board keeps its own version. A phone picks up changes on its
+own schedule and whenever Calendar or Reminders is opened.
 
 ## Stack
 
@@ -48,26 +69,27 @@ Requirements: Go 1.27 or newer, Node.js 22.12 or newer.
 In development mode the server creates a dev admin (`admin@cards.local` /
 `Changeme123!`) and sample data. Never run development mode on a public host.
 
-## iPhone
-
-The Calendar and the Reminders of an iPhone read the board over CalDAV. The
-profile page of the app shows the address of the calendars together with the
-steps of the setup, which end with the name and the password of the account.
-Set `CARDS_PUBLIC_URL` in production: the address comes from it, and every
-object carries a link to its event or card.
-
-Events and open cards with dates appear in Calendar, cards with a due date in
-Reminders. The phone changes one thing: a reminder ticked there marks the card
-done, and unticking it opens the card back. Anything else the phone sends is
-answered, but the board keeps its own version. A phone picks up changes on its
-own schedule and whenever Calendar or Reminders is opened.
-
 ## Production
 
-See `docs/deploy.md` (Russian). In short: copy the binary, the static build and
-`infra/prod/` to a Debian host, run `infra/prod/install.sh`, point a domain with
-a valid TLS certificate at nginx and create the first admin through the setup
-page.
+A Debian host with nginx and systemd, no Docker:
+
+```bash
+sudo infra/prod/install.sh --domain cards.example.com   # once, on the server
+./deploy.sh user@host                                    # from your machine
+```
+
+`install.sh` makes the account, the directories, the systemd unit and the site
+of nginx, and switches the site on once the certificate of the domain is
+there; without one it says how to get it and asks to be run again. `deploy.sh`
+builds for the architecture of the server, copies the app and the binary,
+restarts the service and waits until `/health` answers. Open the address of the
+site and create the first administrator on the setup page.
+
+The server copies its database once a day into `CARDS_DATA_DIR/backup` and
+keeps the last `CARDS_BACKUP_KEEP` copies, 14 by default; on the server
+`sudo -u cards /opt/cards/cards backup` makes one by hand. The step-by-step
+guide, with the certificate, the recovery from a copy and the diagnostics, is
+`docs/deploy.md` (Russian).
 
 ## Configuration
 
@@ -84,6 +106,19 @@ Every setting is an environment variable:
 | `CARDS_MAX_ATTACHMENT_MB` | `25` | Upload limit per file |
 | `CARDS_BACKUP_KEEP` | `14` | Copies of the database kept in `CARDS_DATA_DIR/backup`, one a day; `0` turns them off |
 | `CARDS_SEED_LANG` | `ru` | Language of the sample board and events in development: `ru` or `en` |
+
+## Documentation
+
+The documents are in Russian:
+
+- [Architecture](docs/architecture.md): what stands where, the data model, how
+  the pieces work together.
+- [Access and permissions](docs/access.md): accounts, sessions, who sees what
+  and who may change it.
+- [CalDAV](docs/caldav.md): what the phone sees and may change, and what a
+  proxy has to pass.
+- [Installation and updates](docs/deploy.md): the server, the certificate,
+  the copies of the database and the recovery from one.
 
 ## License
 
