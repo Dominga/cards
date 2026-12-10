@@ -2,14 +2,16 @@
 
 Рассчитано на Debian 13 без Docker: nginx завершает TLS и раздаёт приложение,
 сервер работает службой systemd. Нужны домен с записью A (или AAAA) на адрес
-хоста и доступ с правами root или sudo.
+хоста и доступ с правами root или sudo. Порты 80 и 443 должны быть свободны на
+этом адресе и открыты наружу: по 80-му Let's Encrypt проверяет домен, по 443-му
+семья открывает приложение.
 
 На своей машине: Git, Go 1.27+, Node.js 22.12+, rsync — и репозиторий.
 
 ## 1. Сервер
 
 ```bash
-apt update && apt install -y nginx rsync curl
+apt update && apt install -y nginx certbot rsync curl
 ```
 
 Каталог `infra/prod` нужен на сервере: скопируйте его (`scp -r infra/prod
@@ -23,30 +25,29 @@ sudo infra/prod/install.sh --domain cards.example.com
 
 Скрипт создаёт системного аккаунта `cards`, каталоги, юнит systemd
 `cards.service` с файлом окружения `/opt/cards/cards.env` (адрес в нём уже
-прописан) и сайт nginx. Повторный запуск приводит хост к тому же состоянию и не
-трогает файл окружения и данные.
+прописан) и сайт nginx из двух частей. Часть по HTTP (`cards-http`) включается
+сразу и отвечает только на проверку Let's Encrypt, остальное перенаправляя на
+HTTPS; часть с TLS (`cards`) ждёт сертификата. Повторный запуск приводит хост
+к тому же состоянию и не трогает файл окружения и данные.
 
 Файл окружения читает не только служба: команды сервера, запущенные руками,
 берут из него то, чего нет в их окружении, и находят базу там, где её держит
 служба. Запускайте их от имени сервера: `sudo -u cards /opt/cards/cards …`.
 
-Сайту нужен сертификат, поэтому в первый раз он только записывается, а скрипт
-печатает, что делать дальше.
+Сайту нужен сертификат, поэтому в первый раз его часть с TLS только
+записывается, а скрипт печатает, что делать дальше.
 
 ## 3. Сертификат
 
-Пусть certbot на минуту займёт 80-й порт:
+Проверка Let's Encrypt идёт по HTTP через nginx — останавливать его не нужно:
 
 ```bash
-apt install -y certbot
-systemctl stop nginx
-certbot certonly --standalone -d cards.example.com
-systemctl start nginx
+certbot certonly --webroot -w /var/www/letsencrypt -d cards.example.com
 ```
 
-Чтобы nginx подхватывал обновлённый сертификат, добавьте команду в хук
-продления — файл `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh` с
-`systemctl reload nginx` и правом на выполнение.
+Продляется сертификат сам, по расписанию `certbot.timer`, через ту же
+проверку. После продления nginx перезагружает хук, который уже положил
+`install.sh`, — `/etc/letsencrypt/renewal-hooks/deploy/cards-reload-nginx.sh`.
 
 ## 4. Снова install.sh
 
@@ -54,7 +55,7 @@ systemctl start nginx
 sudo infra/prod/install.sh --domain cards.example.com
 ```
 
-Теперь сайт включается, nginx проверяет конфигурацию и перезагружается.
+Теперь часть с TLS включается, nginx проверяет конфигурацию и перезагружается.
 
 ## 5. Приложение — со своей машины
 
@@ -99,7 +100,10 @@ go run ./cmd/cards caldav-check -url https://cards.example.com -name NAME -passw
 | `/opt/cards/data/files/` | загруженные файлы |
 | `/opt/cards/data/backup/` | ежедневные копии базы |
 | `/var/www/cards` | собранное приложение |
-| `/etc/nginx/sites-available/cards` | сайт nginx |
+| `/var/www/letsencrypt` | файлы проверки Let's Encrypt (webroot) |
+| `/etc/nginx/sites-available/cards-http` | сайт по HTTP: проверка сертификата и перенаправление на HTTPS |
+| `/etc/nginx/sites-available/cards` | сайт с TLS |
+| `/etc/letsencrypt/renewal-hooks/deploy/cards-reload-nginx.sh` | перезагружает nginx после продления сертификата |
 | `/var/log/nginx/cards.*.log` | журнал nginx |
 
 Служба может писать только в каталог данных; остальная файловая система для
@@ -154,6 +158,7 @@ systemctl start cards
 systemctl status cards              # состояние службы
 journalctl -u cards -f              # журнал сервера
 nginx -t && systemctl reload nginx  # после правки сайта nginx
+certbot renew --dry-run           # проба продления сертификата, без его замены
 tail /var/log/nginx/cards.error.log
 curl http://127.0.0.1:8620/health   # на сервере: отвечает ли сервер
 ```

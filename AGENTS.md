@@ -11,7 +11,8 @@ there is no Docker in production.
 
 - Backend: `backend/` — Go, standard library `net/http`, no web framework.
 - Frontend: `frontend/` — Vite, React, TypeScript, Mantine.
-- Production configs: `infra/prod/` — systemd unit, nginx vhost, install script.
+- Production configs: `infra/prod/` — systemd unit, the two files of the nginx
+  site, install script.
   `deploy.sh` in the root of the repository puts a build on the server.
 - Design docs: `docs/` (Russian).
 
@@ -73,6 +74,15 @@ npm run build
 
 - nginx terminates TLS and serves the SPA. `/api/` and `/caldav/` are proxied
   to the Go server on `127.0.0.1:8620`.
+- **The certificate never stops nginx.** The site is two files.
+  `nginx-cards-http.conf` is on from the first run of `install.sh`: it answers
+  the challenge of Let's Encrypt from `/var/www/letsencrypt` and sends the rest
+  to HTTPS. `nginx-cards.conf` carries TLS and is on once the certificate
+  exists. certbot asks for the certificate and renews it through that
+  challenge (`--webroot`); with `--standalone` a renewal needs port 80 free,
+  fails as long as nginx runs, and the certificate runs out. A hook that
+  `install.sh` puts into `/etc/letsencrypt/renewal-hooks/deploy/` reloads nginx
+  after a renewal, or nginx goes on with the old files.
 - **iOS starts CalDAV discovery with `PROPFIND /` and `OPTIONS /`.** The site
   of nginx hands every request that does not read to the backend
   (`limit_except` in `location /`); serving the SPA there breaks the account
@@ -158,8 +168,9 @@ npm run build
   the files in one step, then waits for `/health`; `--dry-run` prints the steps
   of the server.
 - Both can be tried without a server, on a Debian machine. `install.sh` runs as
-  root in a user namespace (`unshare -rm`) with a temporary filesystem on
-  `/opt` and stand-ins for `systemctl` in the path. The site of nginx is read
+  root in a user namespace (`unshare -rmn`) with temporary filesystems on
+  `/etc`, `/opt` and `/var` and stand-ins for `systemctl`, `adduser` and
+  `install` in the path. The site of nginx is read
   from the nginx of Debian unpacked into a directory with `dpkg -x`, without
   root; its relative `include`s resolve against the directory of the
   configuration, and `nginx -t` binds the ports it listens on.

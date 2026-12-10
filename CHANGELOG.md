@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The certificate of the site no longer needs nginx to be stopped. The site
+  has a part over plain HTTP that is on from the first run of `install.sh` and
+  answers the challenge of Let's Encrypt from `/var/www/letsencrypt`: certbot
+  asks for the certificate through it (`--webroot`) and renews it the same way,
+  and a hook of certbot reloads nginx after a renewal. Before, the certificate
+  was asked for with nginx stopped, and a renewal needed port 80 free: it
+  failed as long as nginx ran, and the certificate would have run out after
+  its ninety days.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

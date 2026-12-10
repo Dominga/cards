@@ -4,8 +4,10 @@
 #   sudo ./install.sh --domain cards.example.com
 #
 # Running it again brings the host to the same state. The environment file and
-# the data are left as they are. The site of nginx is switched on once the
-# certificate of the domain is there; until then the script says how to get one.
+# the data are left as they are. The part of the site of nginx that speaks plain
+# HTTP is switched on at once: it answers the challenge of Let's Encrypt. The
+# part with the certificate is switched on once the certificate of the domain
+# is there; until then the script says how to get one.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,6 +20,15 @@ UNIT="/etc/systemd/system/cards.service"
 ENV_FILE="$APP_DIR/cards.env"
 SITE="/etc/nginx/sites-available/cards"
 SITE_LINK="/etc/nginx/sites-enabled/cards"
+# The part of the site that speaks plain HTTP: the challenge of Let's Encrypt,
+# and a way to HTTPS.
+HTTP_SITE="/etc/nginx/sites-available/cards-http"
+HTTP_LINK="/etc/nginx/sites-enabled/cards-http"
+# Where certbot puts the files of the challenge, with --webroot.
+ACME_ROOT="/var/www/letsencrypt"
+# Where certbot looks for what to run on the host after a certificate is renewed.
+HOOK_DIR="/etc/letsencrypt/renewal-hooks/deploy"
+HOOK="$HOOK_DIR/cards-reload-nginx.sh"
 
 DOMAIN=""
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -28,7 +39,9 @@ usage() {
 Usage: $0 --domain NAME
 
 Prepares this host for Cards: the account, the directories, the systemd unit
-with its environment file, and the site of nginx for the domain.
+with its environment file, and the site of nginx for the domain. Without a
+certificate of the domain the site answers, over plain HTTP, the challenge of
+Let's Encrypt alone, and the script says how to get the certificate through it.
 
   --domain NAME   the address the family opens, e.g. cards.example.com
   -h, --help      show this message
@@ -94,16 +107,30 @@ fi
 
 step "the site of nginx"
 # A host without IPv6 cannot listen on [::]: the lines are left out there.
-SITE_TEXT="$(sed "s/cards\.example\.com/$DOMAIN/g" "$HERE/nginx-cards.conf")"
-if [[ ! -e /proc/net/if_inet6 ]]; then
-  SITE_TEXT="$(grep -v 'listen \[::\]:' <<<"$SITE_TEXT")"
-fi
-echo "$SITE_TEXT" >"$SITE"
+without_ipv6() {
+  if [[ ! -e /proc/net/if_inet6 ]]; then grep -v 'listen \[::\]:'; else cat; fi
+}
+sed "s/cards\.example\.com/$DOMAIN/g" "$HERE/nginx-cards-http.conf" | without_ipv6 >"$HTTP_SITE"
+sed "s/cards\.example\.com/$DOMAIN/g" "$HERE/nginx-cards.conf" | without_ipv6 >"$SITE"
+
+# The challenge of Let's Encrypt is answered from the first run on: the
+# certificate is asked for and renewed through it, and nginx is never stopped.
+install -d "$ACME_ROOT"
+ln -sfn "$HTTP_SITE" "$HTTP_LINK"
+# A certificate that was renewed is read by nginx when it is told to reload.
+install -d "$HOOK_DIR"
+install -m 0755 "$HERE/reload-nginx.sh" "$HOOK"
 
 if [[ -f "$CERT" ]]; then
   ln -sfn "$SITE" "$SITE_LINK"
-  nginx -t
-  if systemctl is-active --quiet nginx; then systemctl reload nginx; else systemctl restart nginx; fi
+else
+  # The site with the certificate cannot be loaded without it.
+  rm -f "$SITE_LINK"
+fi
+nginx -t
+if systemctl is-active --quiet nginx; then systemctl reload nginx; else systemctl restart nginx; fi
+
+if [[ -f "$CERT" ]]; then
   echo
   echo "Cards is installed here, and the site of $DOMAIN is on."
   echo "From your own machine, with the repository at hand:"
@@ -112,13 +139,14 @@ if [[ -f "$CERT" ]]; then
   echo
   echo "Then open https://$DOMAIN and create the first administrator."
 else
-  # Without the certificate the site cannot be loaded: nginx keeps its own sites.
-  rm -f "$SITE_LINK"
+  echo
   echo "The site of $DOMAIN is written to $SITE and waits for its certificate."
+  echo "Over plain HTTP it answers one thing: the challenge of Let's Encrypt."
   echo
-  echo "Next: the certificate. With certbot (apt install certbot), nginx steps aside for the moment it takes:"
+  echo "Next: the certificate, through that challenge (apt install certbot)."
+  echo "Port 80 has to be open to the internet; nginx keeps running:"
   echo
-  echo "  systemctl stop nginx; certbot certonly --standalone -d $DOMAIN; systemctl start nginx"
+  echo "  certbot certonly --webroot -w $ACME_ROOT -d $DOMAIN"
   echo
   echo "and run this script again: sudo ./install.sh --domain $DOMAIN"
 fi
