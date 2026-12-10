@@ -2,7 +2,9 @@ import {
   AppShell as MantineAppShell,
   Avatar,
   Burger,
+  Center,
   Group,
+  Loader,
   Menu,
   NavLink,
   Text,
@@ -17,7 +19,7 @@ import {
   IconUser,
   IconUsers,
 } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { NavLink as RouterNavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
@@ -63,9 +65,22 @@ export function AppShell() {
       </MantineAppShell.Navbar>
 
       <MantineAppShell.Main>
-        <Outlet />
+        {/* A page that comes in a piece of its own is awaited here, inside its frame. */}
+        <Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </Suspense>
       </MantineAppShell.Main>
     </MantineAppShell>
+  );
+}
+
+/** Shown in place of a page while its piece of the app is on its way. */
+function PageLoader() {
+  const { t } = useTranslation();
+  return (
+    <Center py={80}>
+      <Loader size="sm" aria-label={t('common.loading')} />
+    </Center>
   );
 }
 

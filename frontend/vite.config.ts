@@ -138,6 +138,24 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    rolldownOptions: {
+      output: {
+        // The libraries come in pieces of their own: a piece changes with a
+        // release of its library, not with every change of the app, and stays
+        // in the cache of a phone in between.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
+            { name: 'mantine', test: /node_modules[\\/]@mantine[\\/]/ },
+            {
+              name: 'schedule',
+              test: /node_modules[\\/](@mantine[\\/]schedule|rrule|rrule-go)[\\/]/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
     sourcemap: false,
   },
   test: {

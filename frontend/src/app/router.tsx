@@ -2,13 +2,12 @@ import { createMemoryRouter, Navigate, type RouteObject } from 'react-router';
 
 import { AdminRoute, RequireAuth } from '@/app/RequireAuth';
 import { AppShell } from '@/app/AppShell';
+import { BoardPage, CalendarPage } from '@/app/lazyPages';
 import { RouteError } from '@/app/RouteError';
 import { UsersPage } from '@/features/admin/UsersPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { SetupPage } from '@/features/auth/SetupPage';
 import { HomePage } from '@/features/boards/HomePage';
-import { BoardPage } from '@/features/board/BoardPage';
-import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { NotFoundPage } from '@/features/home/NotFoundPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
 
