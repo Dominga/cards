@@ -91,6 +91,11 @@ sudo infra/prod/install.sh --domain cards.example.com   # один раз, на 
 `sudo -u cards /opt/cards/cards backup`. Пошаговое руководство — с сертификатом,
 восстановлением из копии и диагностикой — в [docs/deploy.md](docs/deploy.md).
 
+За обратным прокси, который уже завершает TLS (центральный nginx домашней
+сети, панель): `sudo ./install.sh --domain cards.example.com --behind-proxy`,
+и прокси пересылает всё для домена на 80-й порт хоста. Что он обязан
+пропускать — в [docs/deploy.md](docs/deploy.md).
+
 ## Настройка
 
 Все параметры задаются переменными окружения:

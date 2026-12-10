@@ -11,7 +11,7 @@ there is no Docker in production.
 
 - Backend: `backend/` — Go, standard library `net/http`, no web framework.
 - Frontend: `frontend/` — Vite, React, TypeScript, Mantine.
-- Production configs: `infra/prod/` — systemd unit, the two files of the nginx
+- Production configs: `infra/prod/` — systemd unit, the files of the nginx
   site, install script.
   `deploy.sh` in the root of the repository puts a build on the server.
 - Design docs: `docs/` (Russian).
@@ -74,6 +74,16 @@ npm run build
 
 - nginx terminates TLS and serves the SPA. `/api/` and `/caldav/` are proxied
   to the Go server on `127.0.0.1:8620`.
+- **The site is one file of answers and two shapes.** `snippets/cards.conf` is
+  what the site answers; `nginx-cards.conf` ends TLS on the host, and
+  `nginx-cards-behind-proxy.conf` (`install.sh --behind-proxy`) speaks plain
+  HTTP on port 80 behind a proxy that ends TLS elsewhere. Behind a proxy the
+  site hands `X-Real-IP` on as it came (the server trusts it in production, so
+  the host has to take port 80 from the proxy alone) and sends redirects
+  relative (`absolute_redirect off`): made absolute, they would carry plain
+  HTTP and a port of the inner network. `nginx-front-example.conf` is what the
+  proxy in front has to pass: every method and the body, `X-Real-IP`, 26 MB,
+  and no compression of `/caldav/`.
 - **The certificate never stops nginx.** The site is two files.
   `nginx-cards-http.conf` is on from the first run of `install.sh`: it answers
   the challenge of Let's Encrypt from `/var/www/letsencrypt` and sends the rest

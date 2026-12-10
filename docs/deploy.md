@@ -90,6 +90,33 @@ go run ./cmd/cards caldav-check -url https://cards.example.com -name NAME -passw
 Команда повторяет запросы Календаря и Напоминаний iPhone и печатает ответ на
 каждый. Дальше — подключить телефон по инструкции в профиле и проверить на нём.
 
+## За обратным прокси
+
+Если TLS уже завершает другой прокси — центральный nginx домашней сети,
+панель, туннель, — второй сертификат не нужен. Сервер ставится так же, а сайт
+говорит по HTTP на 80-м порту своего хоста и включается сразу:
+
+```bash
+sudo infra/prod/install.sh --domain cards.example.com --behind-proxy
+./deploy.sh user@host
+```
+
+Прокси перед хостом обязан:
+
+- пересылать всё для домена на 80-й порт хоста, все методы и тело как есть:
+  календарное приложение начинает с `OPTIONS` и `PROPFIND` на корне сайта, и
+  ответить ему страницей приложения нельзя;
+- допускать тело до 26 МБ (`client_max_body_size 26m`) — это вложения;
+- называть клиента в `X-Real-IP` (`proxy_set_header X-Real-IP $remote_addr;`):
+  сервер верит этому заголовку и по нему считает неудачные входы;
+- не сжимать и не кешировать ответы `/caldav/`: объект сравнивается по хешу
+  тела.
+
+Хост должен принимать запросы на 80-м порту только от прокси: иначе клиент мог
+бы сам подставить чужой адрес в `X-Real-IP`. Обычно это делает файрвол хоста.
+
+Пример такого vhost'а для nginx — `infra/prod/nginx-front-example.conf`.
+
 ## Что где лежит
 
 | Путь | Что там |
@@ -100,9 +127,10 @@ go run ./cmd/cards caldav-check -url https://cards.example.com -name NAME -passw
 | `/opt/cards/data/files/` | загруженные файлы |
 | `/opt/cards/data/backup/` | ежедневные копии базы |
 | `/var/www/cards` | собранное приложение |
+| `/etc/nginx/snippets/cards.conf` | то, что отвечает сайт nginx |
 | `/var/www/letsencrypt` | файлы проверки Let's Encrypt (webroot) |
-| `/etc/nginx/sites-available/cards-http` | сайт по HTTP: проверка сертификата и перенаправление на HTTPS |
-| `/etc/nginx/sites-available/cards` | сайт с TLS |
+| `/etc/nginx/sites-available/cards-http` | сайт по HTTP: проверка сертификата и перенаправление на HTTPS (с `--behind-proxy` его нет) |
+| `/etc/nginx/sites-available/cards` | сайт с TLS, а за обратным прокси — сайт по HTTP |
 | `/etc/letsencrypt/renewal-hooks/deploy/cards-reload-nginx.sh` | перезагружает nginx после продления сертификата |
 | `/var/log/nginx/cards.*.log` | журнал nginx |
 

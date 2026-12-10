@@ -91,6 +91,11 @@ keeps the last `CARDS_BACKUP_KEEP` copies, 14 by default; on the server
 guide, with the certificate, the recovery from a copy and the diagnostics, is
 `docs/deploy.md` (Russian).
 
+Behind a reverse proxy that already ends TLS, such as the central nginx of a
+home network or a panel: `sudo ./install.sh --domain cards.example.com
+--behind-proxy`, and the proxy sends everything of the domain to port 80 of
+the host. `docs/deploy.md` says what it has to pass.
+
 ## Configuration
 
 Every setting is an environment variable:

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Cards can stand behind a reverse proxy that ends TLS somewhere else
+  (`install.sh --behind-proxy`): the site speaks plain HTTP on port 80 of its
+  host, hands the name of the client on as the proxy gave it, and sends its
+  redirects relative to the address the client opened.
+  `infra/prod/nginx-front-example.conf` shows what the proxy in front has to
+  pass. What the site answers is one file, `snippets/cards.conf`, in both
+  shapes.
+
 ### Fixed
 
 - The certificate of the site no longer needs nginx to be stopped. The site
