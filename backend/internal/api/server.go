@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"cards/internal/auth"
+	"cards/internal/caldav"
 	"cards/internal/config"
 	"cards/internal/files"
 	"cards/internal/store"
@@ -31,12 +32,14 @@ type Server struct {
 	sessions *auth.Sessions
 	limiter  *auth.Limiter
 	version  string
+	// caldav speaks to the Calendar and the Reminders of a phone.
+	caldav *caldav.Server
 }
 
 // New builds the API on top of the store. The directory of the uploaded files
 // must exist.
 func New(st *store.Store, cfg config.Config, log *slog.Logger, version string) *Server {
-	return &Server{
+	s := &Server{
 		store:    st,
 		files:    files.Dir(cfg.FilesDir()),
 		cfg:      cfg,
@@ -45,6 +48,14 @@ func New(st *store.Store, cfg config.Config, log *slog.Logger, version string) *
 		limiter:  auth.NewLimiter(loginMaxFailures, loginWindow),
 		version:  version,
 	}
+	s.caldav = caldav.New(st, auth.NewBasic(st, auth.NewLimiter(loginMaxFailures, loginWindow), auth.BasicTTL),
+		s.sessions, log, caldav.Config{
+			Files:   s.files,
+			Morning: cfg.AllDayReminder,
+			Base:    cfg.PublicURL,
+			Client:  s.clientIP,
+		})
+	return s
 }
 
 // Mount registers every route on the mux.
@@ -99,6 +110,8 @@ func (s *Server) Mount(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/v1/labels/{id}", s.authed(s.deleteLabel))
 	mux.Handle("PATCH /api/v1/checklist/{id}", s.authed(s.updateChecklistItem))
 	mux.Handle("DELETE /api/v1/checklist/{id}", s.authed(s.deleteChecklistItem))
+
+	s.caldav.Mount(mux)
 }
 
 // authed wraps a handler that needs a signed-in user.
