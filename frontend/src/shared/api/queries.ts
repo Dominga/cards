@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { browserZone } from '@/shared/lib/zone';
+
 import { del, get, patch, post, setCsrfToken } from './client';
 import type { Meta, Preferences, PublicUser, SessionResponse, SetupStatus, UserChanges, UserList } from './types';
 
@@ -55,6 +57,12 @@ export function useSession() {
     isError: meta.isError,
     refetch: meta.refetch,
   };
+}
+
+/** The zone the app shows time in: the one of the account, and the clock of the browser while the account has none. */
+export function useZone(): string {
+  const { user } = useSession();
+  return user?.time_zone || browserZone();
 }
 
 /** Whether the first admin still has to be created. */

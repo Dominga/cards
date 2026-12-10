@@ -10,6 +10,7 @@ const keys = {
   username_taken: 'users.errors.taken',
   wrong_password: 'profile.errors.wrongPassword',
   invalid_locale: 'errors.unknown',
+  invalid_time_zone: 'profile.errors.timeZone',
   last_admin: 'users.errors.lastAdmin',
   forbidden: 'errors.forbidden',
   csrf: 'errors.unauthorized',

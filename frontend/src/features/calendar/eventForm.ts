@@ -1,8 +1,9 @@
 import dayjs from 'dayjs';
 
 import type { Event, EventChanges, Visibility } from '@/shared/api/types';
+import { inZone, instantOf } from '@/shared/lib/zone';
 
-/** The event window as the form shows it: days and times apart, in the local clock. */
+/** The event window as the form shows it: days and times apart, on the clock of the zone. */
 export type EventFormValues = {
   title: string;
   allDay: boolean;
@@ -27,9 +28,9 @@ const DEFAULT_START = '09:00';
 const DEFAULT_END = '10:00';
 
 /** The event as the form shows it. */
-export function eventValues(event: Event): EventFormValues {
-  const start = dayjs(event.start_at);
-  const end = dayjs(event.end_at);
+export function eventValues(event: Event, zone: string): EventFormValues {
+  const start = inZone(event.start_at, zone);
+  const end = inZone(event.end_at, zone);
   return {
     title: event.title,
     allDay: event.all_day,
@@ -66,14 +67,14 @@ export function newEventValues(day: string, time?: string): EventFormValues {
   };
 }
 
-/** What the form sends to the server. */
-export function eventChanges(values: EventFormValues): EventChanges {
+/** What the form sends to the server: a time of the zone names the moment it is there. */
+export function eventChanges(values: EventFormValues, zone: string): EventChanges {
   return {
     title: values.title.trim(),
     all_day: values.allDay,
-    // An all-day event sends its days; one with a time sends instants of the local clock.
-    start_at: values.allDay ? values.startDate : dayjs(`${values.startDate} ${values.startTime}`).format(),
-    end_at: values.allDay ? values.endDate : dayjs(`${values.endDate} ${values.endTime}`).format(),
+    // An all-day event sends its days; one with a time sends the moments its clock names in the zone.
+    start_at: values.allDay ? values.startDate : instantOf(`${values.startDate} ${values.startTime}`, zone).format(),
+    end_at: values.allDay ? values.endDate : instantOf(`${values.endDate} ${values.endTime}`, zone).format(),
     notes: values.notes.trim(),
     location: values.location.trim(),
     color: values.color,

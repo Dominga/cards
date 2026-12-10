@@ -2,13 +2,14 @@ import { isAllDayEvent, isMultidayEvent, type ScheduleEventData } from '@mantine
 import dayjs from 'dayjs';
 
 import type { CalendarData, Card, Event } from '@/shared/api/types';
+import { inZone, instantOf } from '@/shared/lib/zone';
 
 export type CalendarView = 'month' | 'week' | 'day';
 
 /** The layers of the calendar; each can be switched off on its own. */
 export type CalendarLayers = { events: boolean; cards: boolean };
 
-/** The form the calendar takes its times in: the local wall clock, without a zone. */
+/** The form the calendar takes its times in: the wall clock, without a zone. */
 export const CLOCK = 'YYYY-MM-DD HH:mm:ss';
 
 /** The color of the cards on the calendar: plain, next to the events with their colors. */
@@ -25,9 +26,9 @@ function payloadOf(entry: ScheduleEventData): EntryPayload | null {
   return payload?.kind === 'event' || payload?.kind === 'card' ? (payload as EntryPayload) : null;
 }
 
-/** An instant of the API in the form the calendar takes it. */
-export function toClock(instant: string): string {
-  return dayjs(instant).format(CLOCK);
+/** An instant of the API in the form the calendar takes it: on the clock of the zone. */
+export function toClock(instant: string, zone: string): string {
+  return inZone(instant, zone).format(CLOCK);
 }
 
 const midnight = (day: dayjs.ConfigType) => dayjs(day).startOf('day').format(CLOCK);
@@ -35,9 +36,10 @@ const midnight = (day: dayjs.ConfigType) => dayjs(day).startOf('day').format(CLO
 /**
  * The days a view shows, with a week of margin on each side: the grid carries
  * the days of the neighbouring weeks too, and a step there must not wait for
- * the server. The week starts on Monday, whatever the language.
+ * the server. The week starts on Monday, whatever the language. A day begins
+ * and ends on the clock of the zone.
  */
-export function calendarRange(view: CalendarView, date: string) {
+export function calendarRange(view: CalendarView, date: string, zone: string) {
   const day = dayjs(date);
   const monday = (of: dayjs.Dayjs) => of.subtract((of.day() + 6) % 7, 'day');
   // A month is shown in whole weeks: from the Monday before its first day to the Sunday after its last one.
@@ -46,23 +48,23 @@ export function calendarRange(view: CalendarView, date: string) {
   const first = from.subtract(7, 'day').startOf('day');
   const last = to.add(7, 'day').startOf('day');
   return {
-    from: first.format(),
+    from: instantOf(first, zone).format(),
     // The end is exclusive.
-    to: last.add(1, 'day').format(),
+    to: instantOf(last.add(1, 'day'), zone).format(),
     from_date: first.format('YYYY-MM-DD'),
     to_date: last.format('YYYY-MM-DD'),
   };
 }
 
-/** The event for the calendar: whole days when it is all-day, otherwise by its local time. */
-export function eventEntry(event: Event): CalendarEntry {
+/** The event for the calendar: whole days when it is all-day, otherwise by the clock of the zone. */
+export function eventEntry(event: Event, zone: string): CalendarEntry {
   // The API names the last day of an all-day event; the calendar wants the first one after it.
   const end = event.all_day ? dayjs(event.end_at).add(1, 'day').startOf('day') : dayjs(event.end_at);
   return {
     id: `event-${event.id}`,
     title: event.title,
-    start: event.all_day ? midnight(event.start_at) : toClock(event.start_at),
-    end: end.format(CLOCK),
+    start: event.all_day ? midnight(event.start_at) : toClock(event.start_at, zone),
+    end: event.all_day ? end.format(CLOCK) : toClock(event.end_at, zone),
     color: event.color || 'blue',
     payload: { kind: 'event', event },
   };
@@ -110,10 +112,10 @@ export function cardEntries(card: Card): CalendarEntry[] {
 }
 
 /** Everything the calendar shows for the layers that are on. */
-export function calendarEntries(data: CalendarData | undefined, layers: CalendarLayers): CalendarEntry[] {
+export function calendarEntries(data: CalendarData | undefined, layers: CalendarLayers, zone: string): CalendarEntry[] {
   if (!data) return [];
   return [
-    ...(layers.events ? data.events.map(eventEntry) : []),
+    ...(layers.events ? data.events.map((event) => eventEntry(event, zone)) : []),
     ...(layers.cards ? data.cards.flatMap(cardEntries) : []),
   ];
 }

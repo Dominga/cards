@@ -82,6 +82,11 @@
     "remindersScope": "Show in Reminders",
     "remindersAll": "Every dated card I can see",
     "remindersMine": "Only the cards I am a member of",
+    "timeZone": "Time zone",
+    "timeZoneLabel": "Time zone of the account",
+    "timeZoneHint": "The calendar and due times follow this zone, in the app and on the iPhone. Without one, the clock of the device does.",
+    "timeZoneNone": "By the clock of the device",
+    "timeZoneNotFound": "Nothing found",
     "iphone": {
       "title": "iPhone: Calendar and Reminders",
       "about": "Events and dated cards appear in Calendar, and cards with a due date in Reminders. Ticking a reminder marks the card done on the board; everything else the phone only reads.",
@@ -106,7 +111,8 @@
     "passwordChanged": "Password changed. Other devices have to sign in again.",
     "errors": {
       "wrongPassword": "The current password is wrong.",
-      "passwordMismatch": "The passwords do not match."
+      "passwordMismatch": "The passwords do not match.",
+      "timeZone": "The time zone could not be saved."
     }
   },
   "users": {

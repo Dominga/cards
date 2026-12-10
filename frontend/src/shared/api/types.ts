@@ -5,6 +5,8 @@ export type PublicUser = {
   display_name: string;
   is_admin: boolean;
   locale: string;
+  /** A zone of the tz database (Europe/Moscow); empty when the account has none. */
+  time_zone: string;
   reminders_scope: 'all' | 'mine';
   disabled: boolean;
 };
@@ -46,6 +48,7 @@ export type UserChanges = {
 export type Preferences = {
   display_name?: string;
   locale?: string;
+  time_zone?: string;
   reminders_scope?: 'all' | 'mine';
 };
 

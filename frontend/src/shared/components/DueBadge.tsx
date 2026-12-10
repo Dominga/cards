@@ -3,6 +3,9 @@ import { IconClock } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 
+import { useZone } from '@/shared/api/queries';
+import { inZone } from '@/shared/lib/zone';
+
 type Props = {
   /** YYYY-MM-DD */
   date: string;
@@ -14,8 +17,9 @@ type Props = {
 /** When a card is due: today and tomorrow in words, the day otherwise; red once overdue. */
 export function DueBadge({ date, time, done }: Props) {
   const { t, i18n } = useTranslation();
+  // Today is counted where the account is, not where the browser happens to be.
+  const today = inZone(dayjs(), useZone()).startOf('day');
   const day = dayjs(date);
-  const today = dayjs().startOf('day');
 
   let label: string;
   if (done) label = day.locale(i18n.language).format('D MMM');

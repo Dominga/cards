@@ -116,7 +116,7 @@ npm run build
   unticked checklist, at the end of the list. `cards.source_id` points from the
   copy to its origin, so that reopening the origin takes the copy away unless
   it was completed meanwhile. Every card of a series is its own task: no RRULE
-  leaves the server.
+  leaves the server. Today is counted in the zone of the user who completes the card.
 - Uploaded files live in `CARDS_DATA_DIR/files/` under a random name and are
   served by the Go server alone, after the visibility check of their card.
   Only JPEG, PNG, GIF and WebP are shown inline; everything else is sent as a
@@ -190,6 +190,9 @@ npm run build
   a private board or card without a member.
 - Timestamps are stored as RFC 3339 UTC strings, dates as `YYYY-MM-DD`,
   card times as `HH:MM` (wall-clock, no zone).
+- An account may carry a time zone (`users.time_zone`, a name of the tz database; empty is
+  none). Only a name of the database is taken (`internal/zone`), and the database travels
+  inside the binary. Without a zone the server goes by its own clock.
 - `infra/prod/install.sh` prepares a Debian host once and again: it brings the
   host to the same state and leaves the environment file and the data alone.
   `./deploy.sh user@host` builds for the architecture of the server and swaps
@@ -233,6 +236,11 @@ npm run build
   does not start a drag from a `button` or another interactive element, so a
   handle is a plain element or a link: Space drags it by keyboard, Enter or a
   click does what it says.
+- The app speaks in the zone of the account (`useZone`): `inZone` turns a moment of the
+  server into hands, `instantOf` turns hands back into a moment. An instant of the API is
+  never formatted by dayjs alone. The calendar library works on the clock of the browser:
+  it is given translated hands and `getCurrentTime`. Its month views mark today by the
+  clock of the device on their own.
 - Calendar (`@mantine/schedule`): the view and its day live in the address
   (`?view=week&date=YYYY-MM-DD`); a window opened from it is a step in the
   history, so the back button of a phone closes it. The library reports a day

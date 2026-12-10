@@ -9,6 +9,7 @@ import { errorKey, type ErrorKey } from '@/shared/api/errors';
 import { PhoneSetup } from '@/features/profile/PhoneSetup';
 import { useChangePassword, usePreferences, useSession } from '@/shared/api/queries';
 import type { Preferences } from '@/shared/api/types';
+import { zoneNames } from '@/shared/lib/zone';
 
 const languageNames: Record<(typeof locales)[number], string> = { ru: 'Русский', en: 'English' };
 
@@ -92,6 +93,25 @@ export function ProfilePage() {
             await changeLocale(value);
             await save({ locale: value }, i18n.getFixedT(value));
           }}
+        />
+      </Paper>
+
+      <Paper withBorder p="md" radius="md">
+        <Title order={3} size="sm" fw={600} mb="xs">
+          {t('profile.timeZone')}
+        </Title>
+        {/* A zone is named as the tz database names it: the list is long, so it can be searched. */}
+        <Select
+          label={t('profile.timeZoneLabel')}
+          description={t('profile.timeZoneHint')}
+          placeholder={t('profile.timeZoneNone')}
+          data={zoneNames().map((value) => ({ value, label: value }))}
+          value={user.time_zone || null}
+          searchable
+          clearable
+          allowDeselect={false}
+          nothingFoundMessage={t('profile.timeZoneNotFound')}
+          onChange={(value) => void save({ time_zone: value ?? '' })}
         />
       </Paper>
 

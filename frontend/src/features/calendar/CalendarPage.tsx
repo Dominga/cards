@@ -16,9 +16,11 @@ import { useSearchParams } from 'react-router';
 import { useBoard, useCard } from '@/shared/api/boardQueries';
 import { errorKey } from '@/shared/api/errors';
 import { useCalendar } from '@/shared/api/eventQueries';
+import { useZone } from '@/shared/api/queries';
 import { CardModal } from '@/features/card/CardModal';
 import { ErrorState } from '@/shared/components/ErrorState';
-import { calendarEntries, calendarRange, cardOf, eventOf, isAllDay, type CalendarLayers, type CalendarView } from '@/shared/lib/calendar';
+import { CLOCK, calendarEntries, calendarRange, cardOf, eventOf, isAllDay, type CalendarLayers, type CalendarView } from '@/shared/lib/calendar';
+import { inZone, todayIn } from '@/shared/lib/zone';
 import { readStoredLayers, storeLayers } from '@/shared/lib/storage';
 
 import { EventModal, type EventTarget } from './EventModal';
@@ -34,18 +36,18 @@ function justDay(day: string): string {
   return day.slice(0, 10);
 }
 
-/** A day of the address (YYYY-MM-DD), or today. */
-function dayParam(value: string | null): string {
-  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).isValid() ? value : dayjs().format('YYYY-MM-DD');
+/** A day of the address (YYYY-MM-DD), or today on the clock of the zone. */
+function dayParam(value: string | null, zone: string): string {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).isValid() ? value : todayIn(zone);
 }
 
 function viewParam(value: string | null): CalendarView {
   return (VIEWS as string[]).includes(value ?? '') ? (value as CalendarView) : 'month';
 }
 
-/** Where the week and the day open: around now when today is in sight, and in the morning otherwise. */
-function startScroll(date: string, view: CalendarView): string {
-  const now = dayjs();
+/** Where the week and the day open: around now when today is in sight, and in the morning otherwise. Now is on the clock of the zone. */
+function startScroll(date: string, view: CalendarView, zone: string): string {
+  const now = inZone(dayjs(), zone);
   const inSight = view === 'day' ? now.isSame(date, 'day') : Math.abs(now.diff(date, 'day')) < 7;
   const hour = Math.max(8, inSight ? now.subtract(3, 'hour').hour() : 8);
   return `${String(hour).padStart(2, '0')}:00:00`;
@@ -73,22 +75,26 @@ function withValues(current: URLSearchParams, values: Record<string, string | nu
 export function CalendarPage() {
   const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  // Days and times are on the clock of the account, whatever the clock of the browser is.
+  const zone = useZone();
 
-  const today = dayjs().format('YYYY-MM-DD');
-  const date = dayParam(searchParams.get('date'));
+  const today = todayIn(zone);
+  const date = dayParam(searchParams.get('date'), zone);
   const view = viewParam(searchParams.get('view'));
   const [layers, setLayers] = useState<CalendarLayers>(readStoredLayers);
-  const range = useMemo(() => calendarRange(view, date), [view, date]);
+  const range = useMemo(() => calendarRange(view, date, zone), [view, date, zone]);
   // Chosen once for the days shown, so that the grid does not jump while it is looked at.
-  const scrollTo = useMemo(() => startScroll(date, view), [view, date]);
+  const scrollTo = useMemo(() => startScroll(date, view, zone), [view, date, zone]);
   const calendar = useCalendar(range);
-  const entries = useMemo(() => calendarEntries(calendar.data, layers), [calendar.data, layers]);
+  const entries = useMemo(() => calendarEntries(calendar.data, layers, zone), [calendar.data, layers, zone]);
+  // The library draws the line of the current time itself: it is told what the clock of the zone shows.
+  const getCurrentTime = () => inZone(dayjs(), zone).format(CLOCK);
   // The day chosen on the calendar of a phone: the list under the month shows it, and a new event starts on it.
   const [chosen, setChosen] = useState(today);
 
   /** Shows another month, week or day without adding a step to the history. */
   const show = (next: { date?: string; view?: CalendarView }) => {
-    const day = next.date ? dayParam(justDay(next.date)) : date;
+    const day = next.date ? dayParam(justDay(next.date), zone) : date;
     // In the current month the list of a phone starts at today; in another one at its first day.
     setChosen(day.slice(0, 7) === today.slice(0, 7) ? today : day);
     setSearchParams((current) => withValues(current, { date: day, view: next.view ?? view }), { replace: true });
@@ -125,7 +131,7 @@ export function CalendarPage() {
       return;
     }
     // Today it starts at the next full hour, another day in the morning.
-    const start = date === today ? dayjs().add(1, 'hour').startOf('hour') : dayjs(`${date} 09:00`);
+    const start = date === today ? inZone(dayjs(), zone).add(1, 'hour').startOf('hour') : dayjs(`${date} 09:00`);
     startEvent({ date: start.format('YYYY-MM-DD'), time: start.format('HH:mm') });
   };
 
@@ -239,6 +245,7 @@ export function CalendarPage() {
         renderEventBody={renderEventBody}
         monthViewProps={{ firstDayOfWeek: 1, maxEventsPerDay: 3, viewSelectProps: { views: VIEWS }, classNames: { monthView: classes.desktop } }}
         weekViewProps={{
+          getCurrentTime,
           firstDayOfWeek: 1,
           withWeekNumber: false,
           startScrollTime: scrollTo,
@@ -247,6 +254,7 @@ export function CalendarPage() {
           classNames: { weekView: classes.desktop, weekViewAllDaySlotsLabel: classes.nowrap },
         }}
         dayViewProps={{
+          getCurrentTime,
           startScrollTime: scrollTo,
           scrollAreaProps: { mah: GRID_HEIGHT },
           viewSelectProps: { views: VIEWS },

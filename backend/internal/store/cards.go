@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"cards/internal/recur"
+	"cards/internal/zone"
 )
 
 // ErrStale is returned when a change is based on a version of the card or the
@@ -563,6 +564,24 @@ func (s *Store) SetCardDone(ctx context.Context, id int64, done bool, by int64) 
 	return removed, tx.Commit()
 }
 
+// clock is what tells the store the time; a test sets it.
+var clock = time.Now
+
+// zoneOf is the zone of the account that acts, inside the transaction that
+// reads the account; the clock of the server when the account has none, or
+// when its zone is not one the server knows.
+func zoneOf(ctx context.Context, tx *sql.Tx, userID int64) *time.Location {
+	var name string
+	if err := tx.QueryRowContext(ctx, `SELECT time_zone FROM users WHERE id = ?`, userID).Scan(&name); err != nil {
+		return time.Local
+	}
+	loc, err := zone.Load(name)
+	if err != nil || loc == nil {
+		return time.Local
+	}
+	return loc
+}
+
 // repeatCard makes, for a completed card that repeats, the card for the next
 // time it is due. The copy lies at the end of the same list with its days
 // moved on; the completed card stays where it is as history.
@@ -592,8 +611,10 @@ func repeatCard(ctx context.Context, tx *sql.Tx, id, by int64) error {
 		// Without a day to count from there is no next time.
 		return nil
 	}
+	// Today is counted where the user is: in the zone of the account, or by the
+	// clock of the server while the account has none.
 	base := anchor
-	if today, err := recur.ParseDay(time.Now().Format(recur.DayLayout)); err == nil && today.After(base) {
+	if today, err := recur.ParseDay(clock().In(zoneOf(ctx, tx, by)).Format(recur.DayLayout)); err == nil && today.After(base) {
 		base = today
 	}
 	next, ok := recur.Next(c.Recurrence, anchor, base)

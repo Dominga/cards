@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `infra/prod/nginx-front-example.conf` shows what the proxy in front has to
   pass. What the site answers is one file, `snippets/cards.conf`, in both
   shapes.
+- A time zone in the profile. The server counts the days of a user in it: the
+  next copy of a repeating card is due from the first day after today where the
+  user is. The app shows and takes time in the zone of the account — the
+  calendar, the window of an event, the due badge — whatever the clock of the
+  browser is. Without a zone the server goes by its own clock and the app by
+  the clock of the browser, as before.
 
 ### Fixed
 

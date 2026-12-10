@@ -5,14 +5,13 @@ import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconTrash } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ApiError } from '@/shared/api/client';
 import { errorKey } from '@/shared/api/errors';
 import { useCreateEvent, useDeleteEvent, useEvent, useUpdateEvent } from '@/shared/api/eventQueries';
-import { useSession, useUsers } from '@/shared/api/queries';
+import { useSession, useUsers, useZone } from '@/shared/api/queries';
 import type { Event, Visibility } from '@/shared/api/types';
 import { Confirm } from '@/shared/components/Confirm';
 import { DateField } from '@/shared/components/DateFields';
@@ -21,6 +20,7 @@ import { UserSelect } from '@/shared/components/UserSelect';
 import { colorNameKeys, labelSwatches } from '@/shared/lib/color';
 import { unionUsers } from '@/shared/lib/name';
 import { reportError } from '@/shared/lib/report';
+import { inZone } from '@/shared/lib/zone';
 
 import { endsTooEarly, eventChanges, eventValues, newEventValues, reminderChoices, type EventFormValues } from './eventForm';
 import classes from './EventModal.module.css';
@@ -105,6 +105,7 @@ type FieldProps = {
 function EventFields({ event, draft, onClose }: FieldProps) {
   const { t, i18n } = useTranslation();
   const { user: me } = useSession();
+  const zone = useZone();
   const known = useUsers();
   const queryClient = useQueryClient();
   const create = useCreateEvent();
@@ -114,7 +115,7 @@ function EventFields({ event, draft, onClose }: FieldProps) {
   const [confirming, { open: openConfirm, close: closeConfirm }] = useDisclosure(false);
 
   const form = useForm<EventFormValues>({
-    initialValues: event ? eventValues(event) : newEventValues(draft?.date ?? '', draft?.time),
+    initialValues: event ? eventValues(event, zone) : newEventValues(draft?.date ?? '', draft?.time),
     validate: {
       title: (value) => (value.trim() ? null : t('event.errors.title')),
       startDate: (value) => (value ? null : t('common.required')),
@@ -126,7 +127,7 @@ function EventFields({ event, draft, onClose }: FieldProps) {
 
   const onSubmit = form.onSubmit(async (values) => {
     try {
-      await (event ? update.mutateAsync(eventChanges(values)) : create.mutateAsync(eventChanges(values)));
+      await (event ? update.mutateAsync(eventChanges(values, zone)) : create.mutateAsync(eventChanges(values, zone)));
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'stale' && event) {
@@ -278,7 +279,7 @@ function EventFields({ event, draft, onClose }: FieldProps) {
           </Group>
           {event && (
             <Text size="xs" c="dimmed">
-              {t('event.updated', { when: dayjs(event.updated_at).locale(i18n.language).format('D MMM YYYY, HH:mm') })}
+              {t('event.updated', { when: inZone(event.updated_at, zone).locale(i18n.language).format('D MMM YYYY, HH:mm') })}
             </Text>
           )}
         </Stack>

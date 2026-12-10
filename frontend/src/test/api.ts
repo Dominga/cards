@@ -8,6 +8,7 @@ export const admin: PublicUser = {
   display_name: 'Alex',
   is_admin: true,
   locale: 'ru',
+  time_zone: '',
   reminders_scope: 'all',
   disabled: false,
 };

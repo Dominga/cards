@@ -7,10 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
 import { createTestRouter } from '@/app/router';
 import { calendarRange } from '@/shared/lib/calendar';
+import { browserZone } from '@/shared/lib/zone';
 import type { BoardDetail, CalendarData, Card } from '@/shared/api/types';
 import { calendar, dated, party, secret } from '@/test/calendar';
 import { board, card, detail, fullCard } from '@/test/boards';
-import { stubApi } from '@/test/api';
+import { admin, meta, stubApi } from '@/test/api';
 
 import { eventChanges, eventValues } from './eventForm';
 import classes from './CalendarPage.module.css';
@@ -66,6 +67,9 @@ function renderCalendar(url = '/calendar', { data = calendar, answer = () => und
 /** The time of the start or the end of an event in its window; the field of a time has no role in jsdom. */
 const timeField = (dialog: HTMLElement, label: string) => within(dialog).getByLabelText(label) as HTMLInputElement;
 
+// A zone on the clock of the browser: what an account without one speaks in.
+const here = browserZone();
+
 beforeEach(() => {
   // A Thursday in the middle of December.
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -74,6 +78,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  meta.user = admin;
   vi.unstubAllGlobals();
   window.localStorage.clear();
 });
@@ -88,7 +93,7 @@ describe('calendar page', () => {
     expect(grid.getAllByRole('button', { name: 'Отпуск' })).toHaveLength(2);
     // A card with a time is named with it, as an event with a time is.
     expect(grid.getByRole('button', { name: '10:30 Записаться к стоматологу' })).toBeInTheDocument();
-    expect(calendarReads()).toEqual([`/api/v1/calendar?${new URLSearchParams(calendarRange('month', '2026-12-10'))}`]);
+    expect(calendarReads()).toEqual([`/api/v1/calendar?${new URLSearchParams(calendarRange('month', '2026-12-10', here))}`]);
   });
 
   it('moves to the next month and asks for its days', async () => {
@@ -99,7 +104,7 @@ describe('calendar page', () => {
 
     const grid = await desk();
     expect(await grid.findByRole('button', { name: 'январь 1, 2027' })).toBeInTheDocument();
-    expect(calendarReads().at(-1)).toBe(`/api/v1/calendar?${new URLSearchParams(calendarRange('month', '2027-01-01'))}`);
+    expect(calendarReads().at(-1)).toBe(`/api/v1/calendar?${new URLSearchParams(calendarRange('month', '2027-01-01', here))}`);
     expect(grid.queryByRole('button', { name: /Кино всей семьёй/ })).not.toBeInTheDocument();
   });
 
@@ -125,8 +130,10 @@ describe('calendar page', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Повестка' })[0]);
 
     // The style of the agenda capitalizes the day; its text is as dayjs writes it.
-    expect((await screen.findAllByText(/суббота, декабрь 12/i)).length).toBeGreaterThan(0);
-    expect(screen.getByText('19:00 – 21:00')).toBeInTheDocument();
+    const day = new RegExp(dayjs(party.start_at).locale('ru').format('dddd, MMMM D'), 'i');
+    expect((await screen.findAllByText(day)).length).toBeGreaterThan(0);
+    // An account without a zone speaks in the clock of the browser, whatever it is where the test runs.
+    expect(screen.getByText(`${dayjs(party.start_at).format('HH:mm')} – ${dayjs(party.end_at).format('HH:mm')}`)).toBeInTheDocument();
   });
 
   it('opens an event from the calendar in its window', async () => {
@@ -155,9 +162,69 @@ describe('calendar page', () => {
     const [[path, init]] = writes(fetchMock);
     expect(path).toBe('/api/v1/events/2');
     expect(init.method).toBe('PATCH');
-    const values = { ...eventValues(party), title: 'Кино' };
-    expect(JSON.parse(String(init.body))).toEqual({ ...eventChanges(values), version: 3 });
+    const values = { ...eventValues(party, here), title: 'Кино' };
+    expect(JSON.parse(String(init.body))).toEqual({ ...eventChanges(values, here), version: 3 });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('shows the days and the times of a calendar on the clock of the zone of the account', async () => {
+    // Yekaterinburg is five hours ahead of Greenwich all year.
+    meta.user = { ...admin, time_zone: 'Asia/Yekaterinburg' };
+    const { calendarReads, desk } = renderCalendar();
+    const grid = await desk();
+    await grid.findByRole('button', { name: /Кино всей семьёй/ });
+
+    expect(calendarReads()).toEqual([`/api/v1/calendar?${new URLSearchParams(calendarRange('month', '2026-12-10', 'Asia/Yekaterinburg'))}`]);
+    // The header names the agenda twice: wide and narrow.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Повестка' })[0]);
+    // The evening at the cinema is at nine there, not at seven.
+    expect(await screen.findByText('21:00 – 23:00')).toBeInTheDocument();
+    expect(screen.queryByText('19:00 – 21:00')).not.toBeInTheDocument();
+  });
+
+  it('opens an event and saves it on the clock of the zone of the account', async () => {
+    meta.user = { ...admin, time_zone: 'Asia/Yekaterinburg' };
+    const { fetchMock } = renderCalendar('/calendar?event=2');
+    const dialog = await screen.findByRole('dialog', { name: 'Событие' });
+    const title = await within(dialog).findByRole('textbox', { name: 'Название' });
+
+    expect(await waitFor(() => timeField(dialog, 'Начало: Время').value)).toBe('21:00');
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Кино');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+
+    await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
+    const values = { ...eventValues(party, 'Asia/Yekaterinburg'), title: 'Кино' };
+    expect(JSON.parse(String(writes(fetchMock)[0][1].body))).toEqual({ ...eventChanges(values, 'Asia/Yekaterinburg'), version: 3 });
+  });
+
+  it('starts an event from a slot of the week at the moment the slot names in the zone', async () => {
+    meta.user = { ...admin, time_zone: 'Asia/Yekaterinburg' };
+    const { fetchMock, desk } = renderCalendar();
+
+    await userEvent.click(await screen.findByRole('tab', { name: 'Показать неделю' }));
+    const grid = await desk();
+    await userEvent.click(await grid.findByRole('button', { name: 'Время 2026-12-12 19:00:00 - 20:00:00' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Новое событие' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Название' }), 'Собрание');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Добавить' }));
+
+    await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
+    const body = JSON.parse(String(writes(fetchMock)[0][1].body));
+    // Seven in the evening there is two in the afternoon by Greenwich.
+    expect(new Date(body.start_at).toISOString()).toBe('2026-12-12T14:00:00.000Z');
+    expect(new Date(body.end_at).toISOString()).toBe('2026-12-12T15:00:00.000Z');
+  });
+
+  it('counts today where the zone of the account is', async () => {
+    // Eight in the evening by Greenwich on the tenth: already the eleventh in Kiritimati.
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 10, 20, 0, 0)));
+    meta.user = { ...admin, time_zone: 'Pacific/Kiritimati' };
+    const { calendarReads } = renderCalendar('/calendar?view=day');
+
+    await waitFor(() => expect(calendarReads()).toHaveLength(1));
+    expect(calendarReads()[0]).toBe(`/api/v1/calendar?${new URLSearchParams(calendarRange('day', '2026-12-11', 'Pacific/Kiritimati'))}`);
   });
 
   it('refuses an event that ends before it starts without asking the server', async () => {

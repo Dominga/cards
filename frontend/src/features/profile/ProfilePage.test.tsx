@@ -58,6 +58,23 @@ describe('profile page', () => {
     expect(init.body).toBe(JSON.stringify({ locale: 'en' }));
   });
 
+  it('keeps the zone of the account', async () => {
+    const fetchMock = stubApi(() => Response.json({ ...admin, time_zone: 'Asia/Yekaterinburg' }));
+    render(<App router={createTestRouter('/profile')} queryClient={new QueryClient()} />);
+
+    // The list of the zones is long: it is searched by typing.
+    const zone = await screen.findByRole('combobox', { name: 'Часовой пояс аккаунта' });
+    await userEvent.click(zone);
+    await userEvent.type(zone, 'Yekaterinburg');
+    // jsdom has no layout: the list of options never leaves the transition that reveals it.
+    await userEvent.click(await screen.findByRole('option', { name: 'Asia/Yekaterinburg', hidden: true }));
+
+    expect(await screen.findByText('Сохранено.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/auth/preferences');
+    expect((fetchMock.mock.calls[1][1] as RequestInit).body).toBe(JSON.stringify({ time_zone: 'Asia/Yekaterinburg' }));
+    expect(zone).toHaveValue('Asia/Yekaterinburg');
+  });
+
   it('explains a wrong current password', async () => {
     stubApi(() =>
       Response.json({ error: 'wrong_password', message: 'Wrong password.' }, { status: 400 }),

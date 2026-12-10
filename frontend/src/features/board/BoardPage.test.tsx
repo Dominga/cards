@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import dayjs from 'dayjs';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -92,7 +93,8 @@ describe('board page', () => {
     // The window says that the card is done and no longer offers to move it.
     // Two ways back are offered: in the note and at the bottom of the window.
     await waitFor(() => expect(within(dialog).getAllByRole('button', { name: 'Вернуть на доску' })).toHaveLength(2));
-    expect(within(dialog).getByText('Выполнено 10 дек.')).toBeInTheDocument();
+    // The day is counted on the clock of the browser: an account without a zone speaks in it, whatever it is where the test runs.
+    expect(within(dialog).getByText(`Выполнено ${dayjs('2026-12-10T12:00:00Z').locale('ru').format('D MMM')}`)).toBeInTheDocument();
     expect(within(dialog).getByRole('combobox', { name: 'Список' })).toBeDisabled();
   });
 

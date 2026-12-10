@@ -29,7 +29,10 @@ type User struct {
 	IsAdmin        bool
 	Locale         string
 	RemindersScope string
-	CreatedAt      string
+	// TimeZone is the zone of the account as the tz database names it; empty
+	// until the user picks one.
+	TimeZone  string
+	CreatedAt string
 	// DisabledAt is empty while the account is active.
 	DisabledAt string
 
@@ -42,13 +45,13 @@ func (u *User) PasswordHash() string { return u.passwordHash }
 // Active reports whether the account may sign in.
 func (u *User) Active() bool { return u.DisabledAt == "" }
 
-const userColumns = `id, username, display_name, is_admin, locale, reminders_scope, created_at,
+const userColumns = `id, username, display_name, is_admin, locale, reminders_scope, time_zone, created_at,
 	COALESCE(disabled_at, ''), password_hash`
 
 func scanUser(row interface{ Scan(dest ...any) error }) (*User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.IsAdmin, &u.Locale, &u.RemindersScope,
-		&u.CreatedAt, &u.DisabledAt, &u.passwordHash)
+		&u.TimeZone, &u.CreatedAt, &u.DisabledAt, &u.passwordHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -73,9 +76,9 @@ func (s *Store) CreateUser(ctx context.Context, u *User, passwordHash string) er
 	}
 	u.CreatedAt = Now()
 	res, err := s.db.ExecContext(ctx, `INSERT INTO users
-		(username, display_name, password_hash, is_admin, locale, reminders_scope, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		u.Username, u.DisplayName, passwordHash, u.IsAdmin, u.Locale, u.RemindersScope, u.CreatedAt)
+		(username, display_name, password_hash, is_admin, locale, reminders_scope, time_zone, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		u.Username, u.DisplayName, passwordHash, u.IsAdmin, u.Locale, u.RemindersScope, u.TimeZone, u.CreatedAt)
 	if isUniqueViolation(err) {
 		return ErrConflict
 	}
@@ -124,16 +127,17 @@ func (s *Store) UpdateUser(ctx context.Context, u *User) error {
 	defer tx.Rollback()
 
 	res, err := tx.ExecContext(ctx, `UPDATE users SET
-		display_name = ?, is_admin = ?, locale = ?, reminders_scope = ?, disabled_at = NULLIF(?, '')
+		display_name = ?, is_admin = ?, locale = ?, reminders_scope = ?, time_zone = ?, disabled_at = NULLIF(?, '')
 		WHERE id = ?`,
-		u.DisplayName, u.IsAdmin, u.Locale, u.RemindersScope, u.DisabledAt, u.ID)
+		u.DisplayName, u.IsAdmin, u.Locale, u.RemindersScope, u.TimeZone, u.DisabledAt, u.ID)
 	if err != nil {
 		return fmt.Errorf("update user: %w", err)
 	}
 	if err := touched(res, "user", u.ID); err != nil {
 		return err
 	}
-	// Which cards are the tasks of the user in a calendar client may have changed.
+	// Which cards are the tasks of the user in a calendar client may have changed,
+	// and in which zone their times are told.
 	if err := TouchSync(ctx, tx); err != nil {
 		return err
 	}

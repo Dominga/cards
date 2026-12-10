@@ -136,7 +136,9 @@ type publicUser struct {
 	IsAdmin        bool   `json:"is_admin"`
 	Locale         string `json:"locale"`
 	RemindersScope string `json:"reminders_scope"`
-	Disabled       bool   `json:"disabled"`
+	// TimeZone is the zone of the account, empty until the user picks one.
+	TimeZone string `json:"time_zone"`
+	Disabled bool   `json:"disabled"`
 }
 
 func toPublicUser(u *store.User) publicUser {
@@ -147,6 +149,7 @@ func toPublicUser(u *store.User) publicUser {
 		IsAdmin:        u.IsAdmin,
 		Locale:         u.Locale,
 		RemindersScope: u.RemindersScope,
+		TimeZone:       u.TimeZone,
 		Disabled:       !u.Active(),
 	}
 }

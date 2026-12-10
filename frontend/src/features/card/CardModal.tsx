@@ -2,13 +2,12 @@ import { ActionIcon, Alert, Button, Center, Grid, Group, Loader, Menu, Modal, Se
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconArrowBackUp, IconCheck, IconDots, IconTrash, IconX } from '@tabler/icons-react';
-import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCard, useDeleteCard, useMoveCardToList, useSetCardDone, useUpdateCard, type CardChange } from '@/shared/api/boardQueries';
 import { errorKey } from '@/shared/api/errors';
-import { useUsers } from '@/shared/api/queries';
+import { useUsers, useZone } from '@/shared/api/queries';
 import type { Board, BoardList, BoardDetail, Card, Label, Visibility } from '@/shared/api/types';
 import { DateField, TimeField } from '@/shared/components/DateFields';
 import { Confirm } from '@/shared/components/Confirm';
@@ -16,6 +15,7 @@ import { ErrorState } from '@/shared/components/ErrorState';
 import { UserSelect } from '@/shared/components/UserSelect';
 import { unionUsers } from '@/shared/lib/name';
 import { reportError } from '@/shared/lib/report';
+import { inZone } from '@/shared/lib/zone';
 import { useDraft } from '@/shared/lib/useDraft';
 
 import { Attachments } from './Attachments';
@@ -96,6 +96,7 @@ type DetailProps = {
 /** A card with everything that can be changed on it. Every change is saved as it is made. */
 function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailProps) {
   const { t, i18n } = useTranslation();
+  const zone = useZone();
   const update = useUpdateCard(boardId, card.id);
   const setDone = useSetCardDone(boardId, card.id);
   const remove = useDeleteCard(boardId, card.id);
@@ -198,7 +199,7 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
           <Alert color="green" icon={<IconCheck size={16} />}>
             <Group justify="space-between" gap="xs" wrap="nowrap">
               <Stack gap={0}>
-                <Text size="sm">{t('card.doneOn', { date: dayjs(card.done_at).locale(i18n.language).format('D MMM') })}</Text>
+                <Text size="sm">{t('card.doneOn', { date: inZone(card.done_at, zone).locale(i18n.language).format('D MMM') })}</Text>
                 {/* The server made the card for the next time as the card was completed. */}
                 {card.recurrence && (
                   <Text size="sm" c="dimmed">
@@ -317,7 +318,7 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
             </Button>
           )}
           <Text size="xs" c="dimmed">
-            {t('card.updated', { when: dayjs(card.updated_at).locale(i18n.language).format('D MMM YYYY, HH:mm') })}
+            {t('card.updated', { when: inZone(card.updated_at, zone).locale(i18n.language).format('D MMM YYYY, HH:mm') })}
           </Text>
         </Group>
       </Stack>

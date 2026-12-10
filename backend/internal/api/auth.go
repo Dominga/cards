@@ -11,6 +11,7 @@ import (
 	"cards/internal/auth"
 	"cards/internal/store"
 	"cards/internal/web"
+	"cards/internal/zone"
 )
 
 // supportedLocales must match the dictionaries of the frontend.
@@ -229,6 +230,7 @@ func (s *Server) preferences(w http.ResponseWriter, r *http.Request) {
 		DisplayName    *string `json:"display_name"`
 		Locale         *string `json:"locale"`
 		RemindersScope *string `json:"reminders_scope"`
+		TimeZone       *string `json:"time_zone"`
 	}
 	if err := web.Decode(r, &req); err != nil {
 		badRequest(w, err)
@@ -251,11 +253,19 @@ func (s *Server) preferences(w http.ResponseWriter, r *http.Request) {
 		web.Error(w, http.StatusBadRequest, "validation", "Unknown reminder scope.")
 		return
 	}
+	// The zone may be taken away again with an empty name; what stays must be one of the database.
+	if req.TimeZone != nil && !zone.Valid(*req.TimeZone) {
+		web.Error(w, http.StatusBadRequest, "invalid_time_zone", "Unknown time zone.")
+		return
+	}
 	if req.Locale != nil {
 		user.Locale = *req.Locale
 	}
 	if req.RemindersScope != nil {
 		user.RemindersScope = *req.RemindersScope
+	}
+	if req.TimeZone != nil {
+		user.TimeZone = *req.TimeZone
 	}
 
 	if err := s.store.UpdateUser(r.Context(), user); err != nil {

@@ -481,10 +481,15 @@ func TestPreferences(t *testing.T) {
 	e.setupAdmin()
 
 	body := e.call("PATCH", "/api/v1/auth/preferences", map[string]any{
-		"display_name": "Alex M", "locale": "en", "reminders_scope": "mine",
+		"display_name": "Alex M", "locale": "en", "reminders_scope": "mine", "time_zone": "Europe/Berlin",
 	}).want(e, http.StatusOK)
-	if body["display_name"] != "Alex M" || body["locale"] != "en" || body["reminders_scope"] != "mine" {
+	if body["display_name"] != "Alex M" || body["locale"] != "en" || body["reminders_scope"] != "mine" || body["time_zone"] != "Europe/Berlin" {
 		t.Errorf("user = %v", body)
+	}
+	// The zone is part of what the app learns about the session, and it stays.
+	meta := e.call("GET", "/api/v1/meta", nil).want(e, http.StatusOK)
+	if user, _ := meta["user"].(map[string]any); user == nil || user["time_zone"] != "Europe/Berlin" {
+		t.Errorf("meta = %v, want the zone of the user", meta)
 	}
 	body = e.call("PATCH", "/api/v1/auth/preferences", map[string]any{"locale": "de"}).want(e, http.StatusBadRequest)
 	if body["error"] != "invalid_locale" {
@@ -492,6 +497,19 @@ func TestPreferences(t *testing.T) {
 	}
 	e.call("PATCH", "/api/v1/auth/preferences", map[string]any{"reminders_scope": "yours"}).want(e, http.StatusBadRequest)
 	e.call("PATCH", "/api/v1/auth/preferences", map[string]any{"nosuchfield": 1}).want(e, http.StatusBadRequest)
+
+	// A zone is one of the tz database, by its name: not a file of the host, and not the clock of the server.
+	for _, name := range []string{"Mars/Olympus", "/etc/localtime", "Local", "Europe/Moscow "} {
+		body = e.call("PATCH", "/api/v1/auth/preferences", map[string]any{"time_zone": name}).want(e, http.StatusBadRequest)
+		if body["error"] != "invalid_time_zone" {
+			t.Errorf("%q: error = %v, want invalid_time_zone", name, body["error"])
+		}
+	}
+	// The zone may be taken away again.
+	body = e.call("PATCH", "/api/v1/auth/preferences", map[string]any{"time_zone": ""}).want(e, http.StatusOK)
+	if body["time_zone"] != "" {
+		t.Errorf("user = %v, want no zone", body)
+	}
 }
 
 func TestLoginThrottle(t *testing.T) {
