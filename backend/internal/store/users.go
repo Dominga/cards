@@ -117,14 +117,27 @@ func (s *Store) Users(ctx context.Context) ([]*User, error) {
 
 // UpdateUser saves the profile fields, the admin flag and the disabled state of a user.
 func (s *Store) UpdateUser(ctx context.Context, u *User) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE users SET
+	tx, err := s.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx, `UPDATE users SET
 		display_name = ?, is_admin = ?, locale = ?, reminders_scope = ?, disabled_at = NULLIF(?, '')
 		WHERE id = ?`,
 		u.DisplayName, u.IsAdmin, u.Locale, u.RemindersScope, u.DisabledAt, u.ID)
 	if err != nil {
 		return fmt.Errorf("update user: %w", err)
 	}
-	return touched(res, "user", u.ID)
+	if err := touched(res, "user", u.ID); err != nil {
+		return err
+	}
+	// Which cards are the tasks of the user in a calendar client may have changed.
+	if err := TouchSync(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // SetPassword replaces the password hash of a user and ends their sessions,

@@ -233,6 +233,41 @@ func (s *Store) DatedCards(ctx context.Context, userID int64, fromDate, toDate s
 	return cards, nil
 }
 
+// TaskCards returns the cards with a due day that the user may see: the open
+// ones, and those completed no earlier than doneSince, so that a calendar
+// client can show them completed for a while. With the scope mine, only the
+// cards the user is a member of count.
+func (s *Store) TaskCards(ctx context.Context, userID int64, scope, doneSince string) ([]*Card, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+cardFrom+`
+		WHERE COALESCE(c.due_date, '') != '' AND (c.done_at IS NULL OR c.done_at >= ?)
+			AND (? = '`+ScopeAll+`' OR EXISTS (SELECT 1 FROM card_members m WHERE m.card_id = c.id AND m.user_id = ?))
+			AND `+cardVisible+`
+		ORDER BY c.due_date, c.due_time, c.id`,
+		doneSince, scope, userID, userID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list tasks: %w", err)
+	}
+	var cards []*Card
+	for rows.Next() {
+		c, err := scanCard(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		cards = append(cards, c)
+	}
+	// One connection: the cursor is closed before anything else is asked.
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	if err := s.withCardExtras(ctx, cards); err != nil {
+		return nil, err
+	}
+	return cards, nil
+}
+
 // DoneCardsOfBoard returns the newest done cards of the board the user may see.
 func (s *Store) DoneCardsOfBoard(ctx context.Context, boardID, userID int64, limit int) ([]*Card, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+cardFrom+`

@@ -44,11 +44,17 @@ func (s *Store) LabelByID(ctx context.Context, id int64) (*Label, error) {
 
 // CreateLabel adds a label at the end of the labels of the board.
 func (s *Store) CreateLabel(ctx context.Context, l *Label) error {
-	position, err := endPosition(ctx, s.db, labelSeq, l.BoardID)
+	tx, err := s.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO labels (board_id, name, color, position) VALUES (?, ?, ?, ?)`,
+	defer tx.Rollback()
+
+	position, err := endPosition(ctx, tx, labelSeq, l.BoardID)
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO labels (board_id, name, color, position) VALUES (?, ?, ?, ?)`,
 		l.BoardID, l.Name, l.Color, position)
 	if err != nil {
 		return fmt.Errorf("create label: %w", err)
@@ -56,17 +62,33 @@ func (s *Store) CreateLabel(ctx context.Context, l *Label) error {
 	if l.ID, err = res.LastInsertId(); err != nil {
 		return err
 	}
+	if err := TouchSync(ctx, tx); err != nil {
+		return err
+	}
 	l.Position = position
-	return nil
+	return tx.Commit()
 }
 
-// UpdateLabel renames or recolors a label.
+// UpdateLabel renames or recolors a label. The name of a label is a category
+// of its cards in a calendar client.
 func (s *Store) UpdateLabel(ctx context.Context, l *Label) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE labels SET name = ?, color = ? WHERE id = ?`, l.Name, l.Color, l.ID)
+	tx, err := s.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx, `UPDATE labels SET name = ?, color = ? WHERE id = ?`, l.Name, l.Color, l.ID)
 	if err != nil {
 		return fmt.Errorf("update label: %w", err)
 	}
-	return touched(res, "label", l.ID)
+	if err := touched(res, "label", l.ID); err != nil {
+		return err
+	}
+	if err := TouchSync(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // DeleteLabel removes a label from its board and from every card.
@@ -84,6 +106,7 @@ func (s *Store) DeleteLabel(ctx context.Context, id int64) error {
 	if err := touched(res, "label", id); err != nil {
 		return err
 	}
+	// The labels go off the cards in every calendar client.
 	if err := TouchSync(ctx, tx); err != nil {
 		return err
 	}
