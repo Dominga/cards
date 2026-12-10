@@ -84,6 +84,9 @@ Usage:
   cards help          Show this message
 
 The password may also come from the CARDS_PASSWORD environment variable.
+A server reads cards.env next to its binary for the variables the environment
+does not carry, as systemd reads it for the service: a command run by hand
+finds the data directory of the service.
 `)
 }
 

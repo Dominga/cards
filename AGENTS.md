@@ -158,6 +158,10 @@ npm run build
   the files in one step, then waits for `/health`; `--dry-run` prints the steps
   of the server. Both were tried on this machine in a user namespace, and the
   site of nginx on the nginx of Debian unpacked without root.
+- The settings of a server live in `cards.env` next to its binary. systemd
+  reads the file for the service; a command run by hand (`cards backup`,
+  `cards passwd`) reads it for what its environment does not carry, and so
+  finds the data directory of the service.
 - Schema changes are new numbered SQL files in `backend/migrations/`; they are
   embedded and applied at startup. Never edit a migration that was released,
   and mind local databases created from the files already on disk.

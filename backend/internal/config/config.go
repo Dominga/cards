@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -47,8 +48,13 @@ type Config struct {
 	LogFormat string
 }
 
-// Load reads the CARDS_* environment variables and validates them.
+// Load reads the CARDS_* environment variables and validates them. A server
+// finds the ones the environment does not carry in the file next to its binary
+// (see readEnvFile).
 func Load() (Config, error) {
+	if err := readOwnEnvFile(); err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
 		Env:                strings.ToLower(env("CARDS_ENV", Development)),
 		Addr:               env("CARDS_ADDR", "127.0.0.1:8620"),
@@ -127,6 +133,78 @@ func (c Config) FilesDir() string { return filepath.Join(c.DataDir, "files") }
 
 // BackupDir is where automatic backups are written.
 func (c Config) BackupDir() string { return filepath.Join(c.DataDir, "backup") }
+
+// envFile is the environment file of a server as infra/prod/install.sh leaves
+// it: next to the binary, for systemd to read for the service.
+const envFile = "cards.env"
+
+// readOwnEnvFile reads the environment file next to the binary of the server.
+// A command run by hand, such as a backup or a new password, has no systemd to
+// read the file for it, and would look for the data in the wrong place.
+func readOwnEnvFile() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil
+	}
+	return readEnvFile(filepath.Join(filepath.Dir(exe), envFile))
+}
+
+// readEnvFile puts the variables of an environment file into the environment,
+// the way systemd reads one for a service: a line is KEY=VALUE, a value may
+// stand in quotes, and a line that is empty, a comment or has no "=" is
+// nothing. A variable that the environment already carries keeps its value.
+// A file that is not there is no mistake.
+func readEnvFile(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("read the environment file: %w", err)
+	}
+	for line := range strings.Lines(string(data)) {
+		line = strings.TrimSpace(line)
+		if line == "" || line[0] == '#' || line[0] == ';' {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		if !envKey(key) {
+			return fmt.Errorf("%s: not KEY=VALUE: %q", path, line)
+		}
+		if v, set := os.LookupEnv(key); set && strings.TrimSpace(v) != "" {
+			continue
+		}
+		if err := os.Setenv(key, unquote(value)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// envKey tells whether name may name an environment variable.
+func envKey(name string) bool {
+	for i, r := range name {
+		switch {
+		case r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z':
+		case r >= '0' && r <= '9' && i > 0:
+		default:
+			return false
+		}
+	}
+	return name != ""
+}
+
+// unquote takes a pair of quotes from around a value.
+func unquote(value string) string {
+	value = strings.TrimSpace(value)
+	if len(value) > 1 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
+		return value[1 : len(value)-1]
+	}
+	return value
+}
 
 func env(key, def string) string {
 	if v, ok := os.LookupEnv(key); ok && strings.TrimSpace(v) != "" {
