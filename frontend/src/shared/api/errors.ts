@@ -19,6 +19,8 @@ const keys = {
   validation: 'errors.unknown',
   stale: 'card.errors.stale',
   last_member: 'boards.errors.lastMember',
+  needs_date: 'card.repeat.needsDate',
+  too_large: 'card.attachments.errors.tooLarge',
 } as const;
 
 export type ErrorKey = (typeof keys)[keyof typeof keys] | 'errors.unknown' | 'errors.network';

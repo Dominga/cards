@@ -46,3 +46,68 @@
   background: var(--mantine-color-gray-light);
   border-radius: var(--mantine-radius-sm);
 }
+
+.picture {
+  position: relative;
+}
+
+.thumb {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A phone has no pointer to hover with: the button is always there, and only grows clearer. */
+.takeOff {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  opacity: 0.6;
+}
+
+.picture:hover .takeOff,
+.takeOff:focus-visible {
+  opacity: 1;
+}
+
+.file {
+  padding: 2px 4px 2px 2px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.file:hover {
+  background: var(--mantine-color-gray-light);
+}
+
+.fileIcon {
+  color: var(--mantine-color-dimmed);
+  flex-shrink: 0;
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fileSize {
+  flex-shrink: 0;
+}
+
+.fileRemove {
+  opacity: 0.45;
+}
+
+.file:hover .fileRemove,
+.fileRemove:focus-visible {
+  opacity: 1;
+}

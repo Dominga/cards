@@ -18,8 +18,10 @@ import { unionUsers } from '@/shared/lib/name';
 import { reportError } from '@/shared/lib/report';
 import { useDraft } from '@/shared/lib/useDraft';
 
+import { Attachments } from './Attachments';
 import { Checklist } from './Checklist';
 import { LabelPicker } from './LabelPicker';
+import { RepeatControl } from './RepeatControl';
 import classes from './CardModal.module.css';
 
 type Props = {
@@ -120,6 +122,11 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
 
   /** Saves a date; its time goes with it when the date is removed. */
   const saveDate = (field: 'start' | 'due', date: string) => {
+    // The days of a repeating card count from a date: the repeat goes first.
+    if (!date && card.recurrence) {
+      notifications.show({ message: t('card.repeat.needsDate'), color: 'red' });
+      return;
+    }
     const other = field === 'start' ? card.due_date : card.start_date;
     if (date && other && (field === 'start' ? date > other : date < other)) {
       notifications.show({ message: t('card.errors.order'), color: 'red' });
@@ -190,7 +197,15 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
         {done && (
           <Alert color="green" icon={<IconCheck size={16} />}>
             <Group justify="space-between" gap="xs" wrap="nowrap">
-              <Text size="sm">{t('card.doneOn', { date: dayjs(card.done_at).locale(i18n.language).format('D MMM') })}</Text>
+              <Stack gap={0}>
+                <Text size="sm">{t('card.doneOn', { date: dayjs(card.done_at).locale(i18n.language).format('D MMM') })}</Text>
+                {/* The server made the card for the next time as the card was completed. */}
+                {card.recurrence && (
+                  <Text size="sm" c="dimmed">
+                    {t('card.doneRepeat')}
+                  </Text>
+                )}
+              </Stack>
               <Button
                 size="compact-xs"
                 variant="light"
@@ -259,6 +274,7 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
               {card.due_date && (
                 <TimeField label={t('card.time')} value={card.due_time} onChange={(due_time) => save({ due_time })} />
               )}
+              <RepeatControl card={card} disabled={done || update.isPending} save={save} />
             </Stack>
           </Grid.Col>
           <Grid.Col span={{ base: 12, sm: 7 }}>
@@ -273,6 +289,7 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
                 onFocus={description.onFocus}
                 onBlur={saveDescription}
               />
+              <Attachments card={card} boardId={boardId} />
               <Checklist card={card} boardId={boardId} />
             </Stack>
           </Grid.Col>

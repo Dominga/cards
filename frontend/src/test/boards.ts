@@ -19,6 +19,7 @@ export function card(id: number, list_id: number): Card {
     start_time: '',
     due_date: '',
     due_time: '',
+    recurrence: '',
     created_at: now,
     updated_at: now,
     version: 1,
@@ -26,6 +27,7 @@ export function card(id: number, list_id: number): Card {
     members: [],
     checklist_done: 0,
     checklist_total: 0,
+    attachment_count: 0,
   };
 }
 

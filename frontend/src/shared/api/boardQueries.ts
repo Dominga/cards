@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { del, get, patch, post } from './client';
-import type { Board, BoardChanges, BoardDetail, Card, CardChanges, ChecklistItem, Label } from './types';
+import type { Attachment, Board, BoardChanges, BoardDetail, Card, CardChanges, ChecklistItem, Label } from './types';
 
 // Board pages poll in the background so that changes made on another device appear by themselves.
 const POLL = 30_000;
@@ -360,6 +360,45 @@ export function useDeleteItem(boardId: number, cardId: number) {
         if (!old) return old;
         const items = (old.checklist ?? []).filter((it) => it.id !== itemId);
         return { ...old, checklist: items, checklist_total: items.length, checklist_done: items.filter((it) => it.checked).length };
+      });
+      refreshCard(client, boardId);
+    },
+  });
+}
+
+function putAttachment(client: QueryClient, cardId: number, attachment: Attachment) {
+  client.setQueryData<Card>(['card', cardId], (old) =>
+    old ? { ...old, attachments: [...(old.attachments ?? []), attachment], attachment_count: (old.attachment_count ?? 0) + 1 } : old,
+  );
+}
+
+/** Adds a file to a card. The files are sent one by one, each in a request of its own. */
+export function useUploadAttachment(boardId: number, cardId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    scope: cardScope(cardId),
+    mutationFn: (file: File) => {
+      const body = new FormData();
+      body.append('file', file);
+      return post<Attachment>(`/cards/${cardId}/attachments`, body);
+    },
+    onSuccess: (attachment) => {
+      putAttachment(client, cardId, attachment);
+      refreshCard(client, boardId);
+    },
+  });
+}
+
+export function useDeleteAttachment(boardId: number, cardId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    scope: cardScope(cardId),
+    mutationFn: (attachmentId: number) => del<void>(`/attachments/${attachmentId}`),
+    onSuccess: (_void, attachmentId) => {
+      client.setQueryData<Card>(['card', cardId], (old) => {
+        if (!old) return old;
+        const attachments = (old.attachments ?? []).filter((a) => a.id !== attachmentId);
+        return { ...old, attachments, attachment_count: attachments.length };
       });
       refreshCard(client, boardId);
     },

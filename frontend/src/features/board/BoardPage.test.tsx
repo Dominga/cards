@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App';
 import { createTestRouter } from '@/app/router';
-import type { Card } from '@/shared/api/types';
-import { detail, fullCard } from '@/test/boards';
-import { meta, stubApi } from '@/test/api';
+import type { Attachment, Card } from '@/shared/api/types';
+import { card, detail, fullCard } from '@/test/boards';
+import { headerOf, meta, stubApi } from '@/test/api';
 
 /** Answers GET /cards/1 with the card, and every other request with an empty object. */
 function renderBoard(cardAnswer: Card = fullCard) {
@@ -20,12 +20,23 @@ function renderBoard(cardAnswer: Card = fullCard) {
   return fetchMock;
 }
 
+/** Every request the page sent that changes something. */
+function writes(fetchMock: ReturnType<typeof stubApi>) {
+  return fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== 'GET') as [string, RequestInit][];
+}
+
 /** The one request the page sent with a method other than GET. */
 async function waitForWrite(fetchMock: ReturnType<typeof stubApi>) {
   await waitFor(() => {
-    expect(fetchMock.mock.calls.some(([, init]) => init?.method && init.method !== 'GET')).toBe(true);
+    expect(writes(fetchMock).length).toBeGreaterThan(0);
   });
-  return fetchMock.mock.calls.find(([, init]) => init?.method && init.method !== 'GET') as [string, RequestInit];
+  return writes(fetchMock)[0];
+}
+
+/** The window of the first card of the board, once it is open. */
+async function openCard(title = 'Карточка 1') {
+  await userEvent.click(await screen.findByText(title));
+  return screen.findByRole('dialog');
 }
 
 afterEach(() => {
@@ -95,6 +106,162 @@ describe('board page', () => {
     await userEvent.type(await within(dialog).findByRole('combobox', { name: 'Участники' }), '{Backspace}');
 
     expect(await screen.findByText('У частной доски, карточки или события должен остаться хотя бы один участник.')).toBeInTheDocument();
-    expect(fetchMock.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
+    expect(writes(fetchMock)).toEqual([]);
+  });
+
+  it('makes a card repeat, saving every change of the rule as it is made', async () => {
+    // 2026-12-10 is a Thursday.
+    let current: Card = { ...fullCard, due_date: '2026-12-10' };
+    const fetchMock = stubApi((path, init) => {
+      if (path === '/api/v1/cards/1') {
+        if (init.method === 'PATCH') current = { ...current, ...JSON.parse(init.body as string) };
+        return Response.json(current);
+      }
+      return Response.json(path === '/api/v1/boards/1' ? detail : path === '/api/v1/meta' ? meta : {});
+    });
+    render(<App router={createTestRouter('/boards/1')} queryClient={new QueryClient()} />);
+    const dialog = await openCard();
+
+    await userEvent.click(await within(dialog).findByRole('combobox', { name: 'Повторяется' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Каждую неделю', hidden: true }));
+    await waitFor(() => expect(current.recurrence).toBe('FREQ=WEEKLY'));
+
+    // The day of the card counts as chosen; another day joins it.
+    expect(within(dialog).getByRole('button', { name: 'четверг' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'понедельник' }));
+    await waitFor(() => expect(current.recurrence).toBe('FREQ=WEEKLY;BYDAY=MO,TH'));
+
+    // The interval is saved once the field is left.
+    const interval = within(dialog).getByLabelText('Интервал');
+    await userEvent.clear(interval);
+    await userEvent.type(interval, '2{tab}');
+    await waitFor(() => expect(current.recurrence).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH'));
+
+    // The last day off leaves a rule that follows the day of the card.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'четверг' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'понедельник' }));
+    await waitFor(() => expect(current.recurrence).toBe('FREQ=WEEKLY;INTERVAL=2'));
+    expect(within(dialog).getByRole('button', { name: 'четверг' })).toHaveAttribute('aria-pressed', 'true');
+
+    // Every change names the version of the card it is based on.
+    for (const [, init] of writes(fetchMock)) {
+      expect(JSON.parse(init.body as string)).toMatchObject({ version: 1 });
+    }
+  });
+
+  it('refuses to make a card repeat that has no date', async () => {
+    const fetchMock = renderBoard(fullCard);
+    const dialog = await openCard();
+
+    await userEvent.click(await within(dialog).findByRole('combobox', { name: 'Повторяется' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Каждый день', hidden: true }));
+
+    expect(await screen.findByText('Повторяющейся карточке нужна дата.')).toBeInTheDocument();
+    expect(writes(fetchMock)).toEqual([]);
+  });
+
+  it('refuses to take the date off a repeating card, and keeps the day in the field', async () => {
+    const fetchMock = renderBoard({ ...fullCard, due_date: '2026-12-10', recurrence: 'FREQ=MONTHLY' });
+    const dialog = await openCard();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Очистить' }));
+
+    expect(await screen.findByText('Повторяющейся карточке нужна дата.')).toBeInTheDocument();
+    expect(writes(fetchMock)).toEqual([]);
+    expect(within(dialog).getByRole('button', { name: 'Срок' })).toHaveTextContent('10 дек. 2026');
+  });
+
+  it('shows the files of a card, adds one and takes another off', async () => {
+    const picture: Attachment = {
+      id: 1,
+      card_id: 1,
+      file_name: 'фасад.jpg',
+      mime_type: 'image/jpeg',
+      size: 2_097_152,
+      image: true,
+      url: '/api/v1/attachments/1?v=0123456789abcdef0123456789abcdef',
+      created_by: 1,
+      created_at: '2026-12-10T09:00:00Z',
+    };
+    const paper: Attachment = {
+      ...picture,
+      id: 2,
+      file_name: 'смета.pdf',
+      mime_type: 'application/pdf',
+      size: 153_600,
+      image: false,
+      url: '/api/v1/attachments/2?v=ffffffffffffffffffffffffffffffff',
+    };
+    let current: Card = { ...fullCard, attachment_count: 2, attachments: [picture, paper] };
+    const fetchMock = stubApi((path, init) => {
+      if (path === '/api/v1/cards/1' && init.method === 'PATCH') current = { ...current, ...JSON.parse(init.body as string) };
+      if (path === '/api/v1/cards/1/attachments' && init.method === 'POST') {
+        const added: Attachment = {
+          ...picture,
+          id: 3,
+          file_name: ((init.body as FormData).get('file') as File).name,
+          mime_type: 'text/plain',
+          size: 5,
+          image: false,
+          url: '/api/v1/attachments/3?v=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        };
+        current = { ...current, attachment_count: 3, attachments: [...current.attachments!, added] };
+        return Response.json(added);
+      }
+      if (path === '/api/v1/attachments/2' && init.method === 'DELETE') {
+        current = { ...current, attachment_count: current.attachment_count - 1, attachments: current.attachments!.filter((a) => a.id !== 2) };
+        return new Response(null, { status: 204 });
+      }
+      if (path === '/api/v1/cards/1') return Response.json(current);
+      return Response.json(path === '/api/v1/boards/1' ? detail : path === '/api/v1/meta' ? meta : {});
+    });
+    render(<App router={createTestRouter('/boards/1')} queryClient={new QueryClient()} />);
+    const dialog = await openCard();
+
+    // A picture is shown; anything else is a link with its size.
+    expect(await within(dialog).findByRole('img', { name: 'фасад.jpg' })).toHaveAttribute('src', picture.url);
+    expect(within(dialog).getByRole('link', { name: 'смета.pdf' })).toHaveAttribute('href', paper.url);
+    expect(within(dialog).getByText('150 КБ')).toBeInTheDocument();
+
+    // The button opens the choice of files; a file that is not a picture goes up as it is.
+    const file = new File(['hello'], 'заметка.txt', { type: 'text/plain' });
+    await userEvent.upload(within(dialog).getByLabelText('Прикрепить'), file);
+    await waitFor(() => expect(current.attachment_count).toBe(3));
+    const [path, init] = writes(fetchMock)[0];
+    expect(path).toBe('/api/v1/cards/1/attachments');
+    expect(init.body).toBeInstanceOf(FormData);
+    expect((init.body as FormData).get('file')).toBe(file);
+    expect(headerOf(writes(fetchMock)[0], 'X-CSRF-Token')).toBe('csrf-token');
+    expect(await within(dialog).findByRole('link', { name: 'заметка.txt' })).toBeInTheDocument();
+
+    // A file is taken off after a question.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Удалить файл: смета.pdf' }));
+    const question = await screen.findByText('Удалить файл «смета.pdf»?');
+    // The question is asked in a window of its own, over the window of the card.
+    await userEvent.click(within(question.closest('[role="dialog"]') as HTMLElement).getByRole('button', { name: 'Удалить' }));
+    await waitFor(() => expect(current.attachment_count).toBe(2));
+    expect(writes(fetchMock).map(([path]) => path)).toEqual(['/api/v1/cards/1/attachments', '/api/v1/attachments/2']);
+    await waitFor(() => expect(within(dialog).queryByRole('link', { name: 'смета.pdf' })).not.toBeInTheDocument());
+  });
+
+  it('tells on a card of the board that it repeats and carries files', async () => {
+    stubApi((path) => {
+      if (path === '/api/v1/boards/1') {
+        return Response.json({
+          ...detail,
+          lists: [{ ...detail.lists[0], cards: [card(1, 1), { ...card(2, 1), recurrence: 'FREQ=WEEKLY;INTERVAL=2', attachment_count: 3 }] }, detail.lists[1]],
+        });
+      }
+      return Response.json({});
+    });
+    render(<App router={createTestRouter('/boards/1')} queryClient={new QueryClient()} />);
+
+    const repeating = (await screen.findByText('Карточка 2')).closest('[data-rfd-draggable-id="card-2"]') as HTMLElement;
+    expect(await within(repeating).findByRole('img', { name: 'Каждые 2 нед.' })).toBeInTheDocument();
+    expect(within(repeating).getByText('3')).toBeInTheDocument();
+    // The card next to it has neither.
+    const plain = screen.getByText('Карточка 1').closest('[data-rfd-draggable-id="card-1"]') as HTMLElement;
+    expect(within(plain).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(plain).queryByText(/^\d+$/)).not.toBeInTheDocument();
   });
 });

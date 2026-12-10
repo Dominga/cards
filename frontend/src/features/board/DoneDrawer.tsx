@@ -7,6 +7,7 @@ import { useSetCardDone } from '@/shared/api/boardQueries';
 import type { BoardList, Card } from '@/shared/api/types';
 import { DueBadge } from '@/shared/components/DueBadge';
 import { MemberAvatars } from '@/shared/components/MemberAvatars';
+import { RepeatBadge } from '@/shared/components/RepeatBadge';
 import { reportError } from '@/shared/lib/report';
 
 import classes from './DoneDrawer.module.css';
@@ -84,8 +85,10 @@ function DoneRow({ card, onOpen }: RowProps) {
         <Text size="sm" c="dimmed" lineClamp={2}>
           {card.title}
         </Text>
-        {(card.due_date || card.members.length > 0) && (
+        {(card.due_date || card.recurrence || card.members.length > 0) && (
           <Group gap={6} mt={6}>
+            {/* Sending a repeating card back takes the card made for the next time off the board. */}
+            {card.recurrence && <RepeatBadge rule={card.recurrence} />}
             {card.due_date && <DueBadge date={card.due_date} time={card.due_time || undefined} done />}
             <MemberAvatars users={card.members} max={3} />
           </Group>

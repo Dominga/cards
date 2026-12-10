@@ -78,6 +78,8 @@ export type Card = {
   start_time: string;
   due_date: string;
   due_time: string;
+  /** How the card repeats, as the server keeps it (FREQ=WEEKLY); empty when it does not. */
+  recurrence: string;
   /** Set while the card is completed. */
   done_at?: string;
   created_at: string;
@@ -86,10 +88,25 @@ export type Card = {
   version: number;
   labels: Label[];
   members: PublicUser[];
-  /** Only a card asked for on its own carries its checklist. */
+  /** Only a card asked for on its own carries its checklist and its files. */
   checklist?: ChecklistItem[];
   checklist_done: number;
   checklist_total: number;
+  attachment_count: number;
+  attachments?: Attachment[];
+};
+
+/** A file on a card. The browser gets it at url; an image shows inside the card. */
+export type Attachment = {
+  id: number;
+  card_id: number;
+  file_name: string;
+  mime_type: string;
+  size: number;
+  image: boolean;
+  url: string;
+  created_by: number;
+  created_at: string;
 };
 
 export type Board = {
@@ -176,6 +193,8 @@ export type CardChanges = {
   start_time?: string;
   due_date?: string;
   due_time?: string;
+  /** A repeating card needs a date. */
+  recurrence?: string;
   label_ids?: number[];
   member_ids?: number[];
   version?: number;

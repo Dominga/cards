@@ -172,7 +172,66 @@
       "stale": "Somebody changed the card before you. It is shown as it is now: check it and try again.",
       "order": "The card cannot be due before it starts."
     },
-    "titlePlaceholder": "What has to be done?",
+    "doneRepeat": "The next card is on the board already.",
+  "repeat": {
+   "label": "Repeats",
+   "none": "Does not repeat",
+   "frequencies": {
+    "DAILY": "Every day",
+    "WEEKLY": "Every week",
+    "MONTHLY": "Every month",
+    "YEARLY": "Every year"
+   },
+   "interval": "Interval",
+   "unit": {
+    "daily": "days",
+    "weekly": "weeks",
+    "monthly": "months",
+    "yearly": "years"
+   },
+   "weekday": {
+    "MO": "Mo",
+    "TU": "Tu",
+    "WE": "We",
+    "TH": "Th",
+    "FR": "Fr",
+    "SA": "Sa",
+    "SU": "Su"
+   },
+   "weekdayLong": {
+    "MO": "Monday",
+    "TU": "Tuesday",
+    "WE": "Wednesday",
+    "TH": "Thursday",
+    "FR": "Friday",
+    "SA": "Saturday",
+    "SU": "Sunday"
+   },
+   "short": {
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "yearly": "Yearly",
+    "every": "Every {{count}} {{unit}}"
+   },
+   "hint": "When the card is marked done, the next one appears on the board with a new date.",
+   "needsDate": "A repeating card needs a date.",
+   "foreign": "Repeat rule: {{rule}}"
+  },
+  "attachments": {
+   "title": "Attachments",
+   "add": "Attach",
+   "remove": "Remove file",
+   "confirmDelete": "Remove the file \"{{name}}\"?",
+   "tooLarge": "The file is larger than {{limit}} MB.",
+   "bytes": "B",
+   "kb": "KB",
+   "mb": "MB",
+   "errors": {
+    "tooLarge": "The file is too large."
+   }
+  },
+  "titlePlaceholder": "What has to be done?",
     "labelsMore": "Label",
     "doneOn": "Completed {{date}}",
     "updated": "Changed {{when}}"

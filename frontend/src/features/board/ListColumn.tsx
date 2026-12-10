@@ -1,7 +1,7 @@
 import { Draggable, Droppable } from '@hello-pangea/dnd';
 import { ActionIcon, Badge, Button, Group, Menu, Stack, Text, TextInput } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconDots, IconListCheck, IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react';
+import { IconDots, IconListCheck, IconPaperclip, IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +10,7 @@ import type { BoardList, Card } from '@/shared/api/types';
 import { Confirm } from '@/shared/components/Confirm';
 import { DueBadge } from '@/shared/components/DueBadge';
 import { MemberAvatars } from '@/shared/components/MemberAvatars';
+import { RepeatBadge } from '@/shared/components/RepeatBadge';
 import { reportError } from '@/shared/lib/report';
 
 import classes from './BoardPage.module.css';
@@ -186,13 +187,19 @@ function CardItem({ card, index }: { card: Card; index: number }) {
           <Text size="sm" lh={1.35} style={{ overflowWrap: 'anywhere' }}>
             {card.title}
           </Text>
-          {(card.due_date || card.checklist_total > 0 || card.members.length > 0) && (
+          {(card.due_date || card.recurrence || card.checklist_total > 0 || card.attachment_count > 0 || card.members.length > 0) && (
             <Group gap={6} mt={8} justify="space-between" wrap="nowrap">
               <Group gap={6} wrap="nowrap">
+                {card.recurrence && <RepeatBadge rule={card.recurrence} />}
                 {card.due_date && <DueBadge date={card.due_date} time={card.due_time || undefined} />}
                 {card.checklist_total > 0 && (
                   <Badge variant="light" color="gray" leftSection={<IconListCheck size={12} />} styles={{ root: { textTransform: 'none' } }}>
                     {card.checklist_done}/{card.checklist_total}
+                  </Badge>
+                )}
+                {card.attachment_count > 0 && (
+                  <Badge variant="light" color="gray" leftSection={<IconPaperclip size={12} />} styles={{ root: { textTransform: 'none' } }}>
+                    {card.attachment_count}
                   </Badge>
                 )}
               </Group>
