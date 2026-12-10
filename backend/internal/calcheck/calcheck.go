@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"strings"
 	"time"
 
@@ -172,8 +173,13 @@ func (c *check) walk(ctx context.Context) error {
 	}
 
 	// ...follows the well-known address to the home of the calendars...
+	// A proxy in front of the server may name the place by its full address.
 	res = c.dav(ctx, "PROPFIND", "/.well-known/caldav", "", "Depth: 0")
-	c.step(res.status == http.StatusPermanentRedirect && res.header.Get("Location") == home,
+	leads := res.header.Get("Location")
+	if full, err := url.Parse(leads); err == nil && full.IsAbs() {
+		leads = full.Path
+	}
+	c.step(res.status == http.StatusPermanentRedirect && leads == home,
 		"the well-known address", "status %d, leads to %q", res.status, res.header.Get("Location"))
 
 	// ...and finds two calendars there: one to read, one to tick in.

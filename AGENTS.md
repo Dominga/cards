@@ -12,6 +12,7 @@ there is no Docker in production.
 - Backend: `backend/` — Go, standard library `net/http`, no web framework.
 - Frontend: `frontend/` — Vite, React, TypeScript, Mantine.
 - Production configs: `infra/prod/` — systemd unit, nginx vhost, install script.
+  `deploy.sh` in the root of the repository puts a build on the server.
 - Design docs: `docs/` (Russian).
 
 The Go module path is the neutral `cards`; rename it when the repository gets
@@ -72,10 +73,12 @@ npm run build
 
 - nginx terminates TLS and serves the SPA. `/api/` and `/caldav/` are proxied
   to the Go server on `127.0.0.1:8620`.
-- **iOS starts CalDAV discovery with `PROPFIND /`.** nginx routes WebDAV
-  methods on the root to the backend; serving the SPA there breaks the account
-  setup silently. Keep the `map` in `infra/prod/nginx-cards.conf` and the Vite
-  proxy plugin in sync with this.
+- **iOS starts CalDAV discovery with `PROPFIND /` and `OPTIONS /`.** The site
+  of nginx hands every request that does not read to the backend
+  (`limit_except` in `location /`); serving the SPA there breaks the account
+  setup silently. The settings of the proxy stand at the level of the site: a
+  `limit_except` block may hold a `proxy_pass` and nothing else of the proxy.
+  The Vite proxy plugin does the same in development.
 - Data lives in one SQLite file (`CARDS_DATA_DIR/cards.db`); uploaded files in
   `CARDS_DATA_DIR/files/`.
 - Access: a board, card or event is visible when its `visibility` is `all`
@@ -149,6 +152,12 @@ npm run build
   a private board or card without a member.
 - Timestamps are stored as RFC 3339 UTC strings, dates as `YYYY-MM-DD`,
   card times as `HH:MM` (wall-clock, no zone).
+- `infra/prod/install.sh` prepares a Debian host once and again: it brings the
+  host to the same state and leaves the environment file and the data alone.
+  `./deploy.sh user@host` builds for the architecture of the server and swaps
+  the files in one step, then waits for `/health`; `--dry-run` prints the steps
+  of the server. Both were tried on this machine in a user namespace, and the
+  site of nginx on the nginx of Debian unpacked without root.
 - Schema changes are new numbered SQL files in `backend/migrations/`; they are
   embedded and applied at startup. Never edit a migration that was released,
   and mind local databases created from the files already on disk.

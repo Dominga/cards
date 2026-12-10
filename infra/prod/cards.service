@@ -1,0 +1,28 @@
+# Cards: the Go server behind nginx. install.sh puts this file into
+# /etc/systemd/system/ and enables it there.
+[Unit]
+Description=Cards server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cards
+Group=cards
+WorkingDirectory=/opt/cards
+# The settings are in the environment file, apart from this unit.
+EnvironmentFile=/opt/cards/cards.env
+ExecStart=/opt/cards/cards serve
+Restart=always
+RestartSec=5
+
+# The server needs its data directory and nothing else of the system.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/cards/data
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
