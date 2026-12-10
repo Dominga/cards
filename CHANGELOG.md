@@ -37,4 +37,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two layers on the calendar, switched off separately: events and the open
   cards with dates. A card is there from the day it starts to the day it is
   due, and opens from the calendar in the window of its board.
+- Recurring cards: a card repeats every so many days, weeks, months or years,
+  a weekly one on the days of the week chosen. Completing a repeating card
+  makes the card for the next time with the days moved on, at the end of the
+  same list; the completed one stays as history, and reopening it takes the
+  copy away again. A card completed late jumps over the times that were
+  missed.
+- Attachments: files on a card, up to 25 MB each (configurable). Pictures show
+  in the card, anything else is a download. An image with a side longer than
+  2048 px is scaled down in the browser before it goes up, which also turns a
+  HEIC photo from an iPhone into a JPEG on the phones that can read it.
 - A development server starts with a sample board and sample events.

@@ -11,7 +11,9 @@ iPhone. One Go binary, SQLite, a React single-page app installed as a PWA.
 ## Features
 
 - Boards, lists and cards with drag and drop, labels, members, checklists,
-  attachments and recurring tasks.
+  attachments and recurring tasks. Completing a recurring card makes the next
+  one for the next date; pictures are scaled down in the browser before they
+  are uploaded.
 - Calendar with standalone events plus a layer of dated cards.
 - Per-object privacy: a board, card or event is visible to the whole family or
   only to the members listed on it.

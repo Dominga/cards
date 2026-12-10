@@ -84,6 +84,23 @@ npm run build
   what only a deleted user could see becomes visible to the whole family.
 - "Done" is a flag on the card (`done_at` plus the list it came from), not a
   column of the board.
+- A repeating card keeps an RRULE without DTSTART (`FREQ=DAILY`, `WEEKLY`,
+  `MONTHLY` or `YEARLY`, an `INTERVAL`, and `BYDAY` for a weekly one); nothing
+  else is accepted (`internal/recur`), and a repeating card needs a date.
+  Completing it makes a copy for the next time: the first day of the rule after
+  both the due day and today, with the same texts, labels, members and an
+  unticked checklist, at the end of the list. `cards.source_id` points from the
+  copy to its origin, so that reopening the origin takes the copy away unless
+  it was completed meanwhile. Every card of a series is its own task: no RRULE
+  leaves the server.
+- Uploaded files live in `CARDS_DATA_DIR/files/` under a random name and are
+  served by the Go server alone, after the visibility check of their card.
+  Only JPEG, PNG, GIF and WebP are shown inline; everything else is sent as a
+  download, never rendered on the origin of the app. The address of a file
+  carries the random part of its name (`?v=`): the answer is immutable for the
+  browser, and the id of a removed file can be given to the next one. Whoever
+  deletes cards asks the store for their stored names first and removes the
+  files afterwards.
 - CalDAV: `/caldav/events/` is read-only (VEVENT: events and dated cards),
   `/caldav/tasks/` accepts exactly one kind of write: a VTODO PUT that changes
   the completion state. Everything else is refused with 403. Never answer a
@@ -151,4 +168,16 @@ npm run build
   `closeButtonProps`, a password field a named `visibilityToggleButtonProps`.
   The remove button of a chosen pill is hidden from assistive technology by
   design; Backspace in the field takes the last value off.
+- A control of Mantine can come without a name: the day field is a button that
+  says only what day it holds (it gets `aria-label` and a named
+  `clearButtonProps`), and the arrows of a `NumberInput` are hidden where they
+  are not needed. A test lists the buttons of a window to see what a screen
+  reader would be told.
+- The styles of the libraries are imported in `main.tsx` before the app, so
+  that a style module is the later word wherever both set the same property of
+  one element. A module rule of a single class does not beat a Mantine rule on
+  its own.
+- An image is made ready for the upload in the browser (`prepareImage`): scaled
+  down to 2048 px on its longest side, and turned into JPEG where the format is
+  not one every browser shows. What cannot be read there goes up as it is.
 - Commits reference one change each and are written in English.
