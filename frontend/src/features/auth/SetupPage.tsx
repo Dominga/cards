@@ -75,11 +75,13 @@ export function SetupPage() {
           />
           <TextInput label={t('setup.displayName')} autoComplete="name" {...form.getInputProps('display_name')} />
           <PasswordInput
+            visibilityToggleButtonProps={{ 'aria-label': t('auth.showPassword') }}
             label={t('profile.newPassword')}
             autoComplete="new-password"
             {...form.getInputProps('password')}
           />
           <PasswordInput
+            visibilityToggleButtonProps={{ 'aria-label': t('auth.showPassword') }}
             label={t('profile.confirmPassword')}
             autoComplete="new-password"
             {...form.getInputProps('confirm')}

@@ -1,0 +1,117 @@
+/* The board fills the height below the header of the app; the lists scroll sideways. */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+  height: calc(100dvh - var(--app-shell-header-height, 56px) - 2 * var(--mantine-spacing-md));
+}
+
+.headText {
+  flex: 1;
+  min-width: 0;
+}
+
+.lists {
+  display: flex;
+  flex: 1;
+  gap: var(--mantine-spacing-sm);
+  align-items: flex-start;
+  min-height: 0;
+  padding-bottom: var(--mantine-spacing-xs);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.column {
+  display: flex;
+  flex: 0 0 272px;
+  flex-direction: column;
+  width: 272px;
+  max-height: 100%;
+  background: var(--mantine-color-gray-light);
+  border-radius: var(--mantine-radius-md);
+}
+
+.columnHead {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 6px 4px 2px 8px;
+}
+
+/* A button that reads as plain text: a click renames the list, a drag moves it. */
+.columnName {
+  flex: 1;
+  min-width: 0;
+  padding: 0 2px;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  background: none;
+  cursor: grab;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.columnName:active {
+  cursor: grabbing;
+}
+
+.columnName:focus-visible {
+  outline: 2px solid var(--mantine-color-blue-outline);
+}
+
+.cards {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 2px 8px 4px;
+  overflow-y: auto;
+}
+
+.cardsDropping {
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-blue-light);
+}
+
+.card {
+  margin-bottom: var(--mantine-spacing-sm);
+  padding: 8px 10px;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-white);
+  cursor: pointer;
+}
+
+.card:hover {
+  border-color: var(--mantine-color-gray-4);
+  box-shadow: var(--mantine-shadow-xs);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--mantine-color-blue-outline);
+  outline-offset: 1px;
+}
+
+.label {
+  display: inline-block;
+  width: 36px;
+  height: 6px;
+  border-radius: 3px;
+}
+
+.addCard {
+  margin: 0 4px 8px;
+  padding: 6px 8px;
+}
+
+.addList {
+  flex: 0 0 272px;
+  width: 272px;
+}
+
+@media (max-width: 48rem) {
+  .column,
+  .addList {
+    flex-basis: min(82vw, 300px);
+    width: min(82vw, 300px);
+  }
+}

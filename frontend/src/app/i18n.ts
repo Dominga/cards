@@ -1,5 +1,8 @@
-import { readStoredLocale, storeLocale } from '@/shared/lib/storage';
+import dayjs from 'dayjs';
+import 'dayjs/locale/ru';
 import i18n from 'i18next';
+
+import { readStoredLocale, storeLocale } from '@/shared/lib/storage';
 import en from '@/locales/en.json';
 import ru from '@/locales/ru.json';
 import { initReactI18next } from 'react-i18next';
@@ -39,6 +42,7 @@ export async function initI18n(): Promise<void> {
     interpolation: { escapeValue: false },
   });
   document.documentElement.lang = i18n.language;
+  dayjs.locale(i18n.language);
 }
 
 /** Switches the language and remembers the choice for the next visit. */

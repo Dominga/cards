@@ -1,0 +1,48 @@
+import { QueryClient } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { App } from '@/app/App';
+import { createTestRouter } from '@/app/router';
+import { board, detail } from '@/test/boards';
+import { admin, stubApi } from '@/test/api';
+
+const privateBoard = { ...board, id: 2, name: 'Сюрприз', description: '', visibility: 'members' as const, members: [admin] };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('boards page', () => {
+  it('lists the boards and marks the private ones', async () => {
+    stubApi((path) => (path === '/api/v1/boards' ? Response.json({ boards: [board, privateBoard] }) : Response.json({})));
+    render(<App router={createTestRouter('/')} queryClient={new QueryClient()} />);
+
+    const family = await screen.findByRole('link', { name: /Семья/ });
+    expect(family).toHaveAttribute('href', '/boards/1');
+    expect(screen.getByRole('link', { name: /Сюрприз/ })).toHaveAttribute('href', '/boards/2');
+    expect(screen.getByText('Только участники')).toBeInTheDocument();
+  });
+
+  it('creates a board and opens it', async () => {
+    const repair = { ...board, id: 5, name: 'Ремонт', description: '' };
+    const fetchMock = stubApi((path, init) => {
+      if (path === '/api/v1/boards' && init.method === 'POST') return Response.json(repair, { status: 201 });
+      if (path === '/api/v1/boards/5') return Response.json({ ...detail, board: repair, lists: [] });
+      return Response.json({ boards: [] });
+    });
+    render(<App router={createTestRouter('/')} queryClient={new QueryClient()} />);
+
+    expect(await screen.findByText(/Досок пока нет/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Новая доска' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Название доски', hidden: true }), 'Ремонт');
+    await userEvent.click(screen.getByRole('button', { name: 'Добавить' }));
+
+    expect(await screen.findByRole('heading', { name: 'Ремонт' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Добавить список' })).toBeInTheDocument();
+    const [path, init] = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST') as [string, RequestInit];
+    expect(path).toBe('/api/v1/boards');
+    expect(init.body).toBe(JSON.stringify({ name: 'Ремонт', description: '', visibility: 'all', member_ids: [] }));
+  });
+});

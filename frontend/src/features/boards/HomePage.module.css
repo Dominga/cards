@@ -1,0 +1,52 @@
+.row {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  align-items: center;
+  padding: var(--mantine-spacing-sm);
+  padding-left: 4px;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: var(--mantine-radius-md);
+  background-color: var(--mantine-color-white);
+}
+
+.row:hover {
+  border-color: var(--mantine-color-gray-4);
+}
+
+.grip {
+  flex-shrink: 0;
+  color: var(--mantine-color-dimmed);
+}
+
+@media (max-width: 48rem) {
+  .grip {
+    display: none;
+  }
+
+  .row {
+    padding-left: var(--mantine-spacing-sm);
+  }
+}
+
+/* The name and the description are one link: it opens the board and drags it. */
+.text {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  cursor: grab;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.text:hover > span:first-child {
+  color: var(--mantine-color-blue-filled);
+}
+
+.text:active {
+  cursor: grabbing;
+}
+
+.text:focus-visible {
+  outline: 2px solid var(--mantine-color-blue-outline);
+  outline-offset: 2px;
+}

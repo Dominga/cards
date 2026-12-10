@@ -56,6 +56,7 @@ export function LoginPage() {
             {...form.getInputProps('username')}
           />
           <PasswordInput
+            visibilityToggleButtonProps={{ 'aria-label': t('auth.showPassword') }}
             label={t('auth.password')}
             autoComplete="current-password"
             {...form.getInputProps('password')}

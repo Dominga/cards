@@ -124,16 +124,19 @@ export function ProfilePage() {
         <form onSubmit={onSubmitPassword}>
           <Stack gap="sm" maw={380}>
             <PasswordInput
+              visibilityToggleButtonProps={{ 'aria-label': t('auth.showPassword') }}
               label={t('profile.currentPassword')}
               autoComplete="current-password"
               {...passwordForm.getInputProps('current_password')}
             />
             <PasswordInput
+              visibilityToggleButtonProps={{ 'aria-label': t('auth.showPassword') }}
               label={t('profile.newPassword')}
               autoComplete="new-password"
               {...passwordForm.getInputProps('new_password')}
             />
             <PasswordInput
+              visibilityToggleButtonProps={{ 'aria-label': t('auth.showPassword') }}
               label={t('profile.confirmPassword')}
               autoComplete="new-password"
               {...passwordForm.getInputProps('confirm')}

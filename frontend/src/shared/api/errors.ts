@@ -17,6 +17,8 @@ const keys = {
   not_found: 'errors.notFound',
   conflict: 'errors.unknown',
   validation: 'errors.unknown',
+  stale: 'card.errors.stale',
+  last_member: 'boards.errors.lastMember',
 } as const;
 
 export type ErrorKey = (typeof keys)[keyof typeof keys] | 'errors.unknown' | 'errors.network';

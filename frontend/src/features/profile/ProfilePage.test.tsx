@@ -7,45 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
 import { createTestRouter } from '@/app/router';
 import { setCsrfToken } from '@/shared/api/client';
-import type { Meta, PublicUser } from '@/shared/api/types';
-
-const admin: PublicUser = {
-  id: 1,
-  username: 'admin',
-  display_name: 'Alex',
-  is_admin: true,
-  locale: 'ru',
-  reminders_scope: 'all',
-  disabled: false,
-};
-
-const meta: Meta = {
-  app: 'cards',
-  version: 'test',
-  user: admin,
-  csrf: 'csrf-token',
-  setup_required: false,
-  max_attachment_bytes: 26_214_400,
-  allday_reminder: '09:00',
-};
-
-type Handler = (path: string, init: RequestInit) => Response;
-
-/** Stands in for the API: answers the session question and lists every other request. */
-function stubApi(onRequest?: Handler) {
-  const fetchMock = vi.fn((input: string | URL | Request, init?: RequestInit) => {
-    const path = String(input);
-    if (path === '/api/v1/meta') return Response.json(meta);
-    return onRequest?.(path, init ?? {}) ?? Response.json({});
-  });
-  vi.stubGlobal('fetch', fetchMock);
-  return fetchMock;
-}
-
-/** The header a request carried, if any. */
-function headerOf(call: unknown[], name: string): string | null {
-  return new Headers((call[1] as RequestInit | undefined)?.headers).get(name);
-}
+import { admin, headerOf, stubApi } from '@/test/api';
 
 beforeEach(() => {
   setCsrfToken(null);

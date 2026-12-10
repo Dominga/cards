@@ -36,6 +36,14 @@ if (!window.ResizeObserver) {
   };
 }
 
+// A growing textarea listens for fonts that finish loading; jsdom has no fonts.
+if (!document.fonts) {
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { addEventListener: () => {}, removeEventListener: () => {} },
+  });
+}
+
 Element.prototype.scrollIntoView ??= () => {};
 window.scrollTo ??= () => {};
 

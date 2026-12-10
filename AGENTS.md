@@ -122,4 +122,17 @@ npm run build
   that send mutations take the session from `/meta`, as a page load does.
   jsdom runs no transitions: an opened Mantine dropdown stays hidden to role
   queries (look it up with `hidden: true`) and a `Select` is driven by keys.
+  `src/test/api.ts` stands in for the server (`stubApi`) and
+  `src/test/boards.ts` holds a board to render.
+- Drag and drop (`@hello-pangea/dnd`): the page shows a move at once and tells
+  the server afterwards. The neighbours are read from that picture with
+  `neighboursOf`, which leaves the moved row out: the server counts the id of
+  the row itself as "no neighbour" and would append it to the end. The library
+  does not start a drag from a `button` or another interactive element, so a
+  handle is a plain element or a link: Space drags it by keyboard, Enter or a
+  click does what it says.
+- Mantine ships its own strings untranslated: a modal or a drawer gets a named
+  `closeButtonProps`, a password field a named `visibilityToggleButtonProps`.
+  The remove button of a chosen pill is hidden from assistive technology by
+  design; Backspace in the field takes the last value off.
 - Commits reference one change each and are written in English.

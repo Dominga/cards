@@ -1,0 +1,332 @@
+import { ActionIcon, Alert, Button, Center, Grid, Group, Loader, Menu, Modal, SegmentedControl, Select, Stack, Text, Textarea } from '@mantine/core';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
+import { IconArrowBackUp, IconCheck, IconDots, IconTrash, IconX } from '@tabler/icons-react';
+import dayjs from 'dayjs';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useCard, useDeleteCard, useMoveCardToList, useSetCardDone, useUpdateCard, type CardChange } from '@/shared/api/boardQueries';
+import { errorKey } from '@/shared/api/errors';
+import { useUsers } from '@/shared/api/queries';
+import type { Board, BoardList, Card, Label, PublicUser, Visibility } from '@/shared/api/types';
+import { DateField, TimeField } from '@/shared/components/DateFields';
+import { Confirm } from '@/shared/components/Confirm';
+import { ErrorState } from '@/shared/components/ErrorState';
+import { UserSelect } from '@/shared/components/UserSelect';
+import { reportError } from '@/shared/lib/report';
+import { useDraft } from '@/shared/lib/useDraft';
+
+import { Checklist } from './Checklist';
+import { LabelPicker } from './LabelPicker';
+import classes from './CardModal.module.css';
+
+type Props = {
+  boardId: number;
+  cardId: number | null;
+  board: Board;
+  lists: BoardList[];
+  labels: Label[];
+  onClose: () => void;
+};
+
+/** One card, opened over its board. On a phone the window takes the whole screen. */
+export function CardModal({ boardId, cardId, board, lists, labels, onClose }: Props) {
+  const { t } = useTranslation();
+  const narrow = useMediaQuery('(max-width: 48rem)');
+  // While the window closes there is no card in the address any more; the last one is still shown.
+  const [shownId, setShownId] = useState(cardId);
+  if (cardId !== null && cardId !== shownId) setShownId(cardId);
+  const card = useCard(cardId ?? shownId);
+
+  return (
+    <Modal
+      opened={cardId !== null}
+      onClose={onClose}
+      size="xl"
+      fullScreen={narrow ?? false}
+      centered={!narrow}
+      withCloseButton={false}
+      styles={{
+        content: { display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+        body: { overflowY: 'auto' },
+      }}
+    >
+      {card.data ? (
+        <CardDetails key={card.data.id} card={card.data} boardId={boardId} board={board} lists={lists} labels={labels} onClose={onClose} />
+      ) : card.isPending ? (
+        <Center p="xl">
+          <Loader />
+        </Center>
+      ) : (
+        <Modal.Body>
+          <ErrorState message={t(errorKey(card.error))} />
+        </Modal.Body>
+      )}
+    </Modal>
+  );
+}
+
+type DetailProps = {
+  card: Card;
+  boardId: number;
+  board: Board;
+  lists: BoardList[];
+  labels: Label[];
+  onClose: () => void;
+};
+
+/** A card with everything that can be changed on it. Every change is saved as it is made. */
+function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailProps) {
+  const { t, i18n } = useTranslation();
+  const update = useUpdateCard(boardId, card.id);
+  const setDone = useSetCardDone(boardId, card.id);
+  const remove = useDeleteCard(boardId, card.id);
+  const moveToList = useMoveCardToList(boardId, card.id);
+  const [confirming, { open: openConfirm, close: closeConfirm }] = useDisclosure(false);
+  const title = useDraft(card.title);
+  const description = useDraft(card.description);
+
+  /** Sends a change, based on the version of the card this window shows. */
+  const save = (change: CardChange) => update.mutate(change, { onError: reportError });
+
+  const saveTitle = () => {
+    title.onBlur();
+    const next = title.draft.trim();
+    // A card needs its title: an emptied one stays as it was.
+    if (!next || next === card.title) title.setDraft(card.title);
+    else save({ title: next });
+  };
+  const saveDescription = () => {
+    description.onBlur();
+    const next = description.draft.trim();
+    if (next !== card.description) save({ description: next });
+  };
+
+  /** Saves a date; its time goes with it when the date is removed. */
+  const saveDate = (field: 'start' | 'due', date: string) => {
+    const other = field === 'start' ? card.due_date : card.start_date;
+    if (date && other && (field === 'start' ? date > other : date < other)) {
+      notifications.show({ message: t('card.errors.order'), color: 'red' });
+      return;
+    }
+    save(field === 'start' ? { start_date: date, start_time: date ? card.start_time : '' } : { due_date: date, due_time: date ? card.due_time : '' });
+  };
+
+  const done = Boolean(card.done_at);
+  // On a private board only its members can be members of a card: the others could not see it.
+  const known = useUsers();
+  // Those already on the card come first, so that their names are known before the users are loaded.
+  const onBoard = union(board.members, card.members);
+  const candidates = board.visibility === 'members' ? onBoard : union(onBoard, known.data?.users ?? []);
+
+  const onDelete = async () => {
+    try {
+      await remove.mutateAsync();
+      onClose();
+    } catch (err) {
+      closeConfirm();
+      reportError(err);
+    }
+  };
+
+  return (
+    <Modal.Body className="safe-x">
+      <Stack gap="md">
+        <Group justify="space-between" align="flex-start" gap="xs" wrap="nowrap">
+          <div className={classes.top}>
+            <LabelPicker card={card} labels={labels} boardId={boardId} save={save} />
+            <Textarea
+              variant="unstyled"
+              autosize
+              minRows={1}
+              maxRows={6}
+              size="xl"
+              fw={700}
+              aria-label={t('card.titlePlaceholder')}
+              value={title.draft}
+              onChange={(event) => title.setDraft(event.currentTarget.value)}
+              onFocus={title.onFocus}
+              onBlur={saveTitle}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+              }}
+            />
+          </div>
+          <Group gap={0} wrap="nowrap">
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <ActionIcon variant="subtle" color="gray" size="lg" aria-label={t('nav.menu')}>
+                  <IconDots size={20} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={openConfirm}>
+                  {t('common.delete')}
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+            <ActionIcon variant="subtle" color="gray" size="lg" aria-label={t('common.close')} onClick={onClose}>
+              <IconX size={20} />
+            </ActionIcon>
+          </Group>
+        </Group>
+
+        {done && (
+          <Alert color="green" icon={<IconCheck size={16} />}>
+            <Group justify="space-between" gap="xs" wrap="nowrap">
+              <Text size="sm">{t('card.doneOn', { date: dayjs(card.done_at).locale(i18n.language).format('D MMM') })}</Text>
+              <Button
+                size="compact-xs"
+                variant="light"
+                color="green"
+                leftSection={<IconArrowBackUp size={14} />}
+                loading={setDone.isPending}
+                onClick={() => setDone.mutate(false, { onError: reportError })}
+              >
+                {t('card.reopen')}
+              </Button>
+            </Group>
+          </Alert>
+        )}
+
+        <Grid gap="md">
+          <Grid.Col span={{ base: 12, sm: 5 }}>
+            <Stack gap="sm">
+              <Select
+                label={t('card.list')}
+                aria-label={t('card.list')}
+                allowDeselect={false}
+                disabled={done || lists.length < 2}
+                data={lists.map((list) => ({ value: String(list.id), label: list.name }))}
+                value={String(card.list_id)}
+                onChange={(value) => {
+                  if (value) moveToList.mutate(Number(value), { onError: reportError });
+                }}
+              />
+              <div>
+                <Text size="sm" fw={500} mb={4}>
+                  {t('card.who')}
+                </Text>
+                <SegmentedControl
+                  size="sm"
+                  fullWidth
+                  aria-label={t('card.who')}
+                  disabled={update.isPending}
+                  value={card.visibility}
+                  data={[
+                    { value: 'all', label: t('boards.family') },
+                    { value: 'members', label: t('boards.membersOnly') },
+                  ]}
+                  onChange={(value) => save({ visibility: value as Visibility })}
+                />
+              </div>
+              <UserSelect
+                label={t('card.members')}
+                disabled={update.isPending}
+                users={candidates}
+                value={card.members.map((member) => String(member.id))}
+                onChange={(ids) => {
+                  // A private card keeps at least one member.
+                  if (ids.length === 0 && card.visibility === 'members') {
+                    notifications.show({ message: t('boards.errors.lastMember'), color: 'red' });
+                    return;
+                  }
+                  save({ member_ids: ids.map(Number) });
+                }}
+              />
+              <DateField label={t('card.start')} value={card.start_date} onChange={(date) => saveDate('start', date)} />
+              {/* A time belongs to a day: the field comes with the date. */}
+              {card.start_date && (
+                <TimeField label={t('card.time')} value={card.start_time} onChange={(start_time) => save({ start_time })} />
+              )}
+              <DateField label={t('card.due')} value={card.due_date} onChange={(date) => saveDate('due', date)} />
+              {card.due_date && (
+                <TimeField label={t('card.time')} value={card.due_time} onChange={(due_time) => save({ due_time })} />
+              )}
+            </Stack>
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 7 }}>
+            <Stack gap="lg">
+              <Textarea
+                label={t('common.description')}
+                placeholder={t('card.description')}
+                autosize
+                minRows={4}
+                value={description.draft}
+                onChange={(event) => description.setDraft(event.currentTarget.value)}
+                onFocus={description.onFocus}
+                onBlur={saveDescription}
+              />
+              <Checklist card={card} boardId={boardId} />
+            </Stack>
+          </Grid.Col>
+        </Grid>
+
+        <Group justify="space-between" align="center">
+          {done ? (
+            <Button
+              variant="light"
+              color="green"
+              leftSection={<IconArrowBackUp size={16} />}
+              loading={setDone.isPending}
+              onClick={() => setDone.mutate(false, { onError: reportError })}
+            >
+              {t('card.reopen')}
+            </Button>
+          ) : (
+            <Button
+              color="green"
+              leftSection={<IconCheck size={16} />}
+              loading={setDone.isPending}
+              onClick={() => setDone.mutate(true, { onError: reportError })}
+            >
+              {t('card.done')}
+            </Button>
+          )}
+          <Text size="xs" c="dimmed">
+            {t('card.updated', { when: dayjs(card.updated_at).locale(i18n.language).format('D MMM YYYY, HH:mm') })}
+          </Text>
+        </Group>
+      </Stack>
+
+      <ConfirmDelete
+        opened={confirming}
+        pending={remove.isPending}
+        title={card.title}
+        onClose={closeConfirm}
+        onConfirm={() => void onDelete()}
+      />
+    </Modal.Body>
+  );
+}
+
+/** The users of both lists, each once; the first list names them. */
+function union(a: PublicUser[], b: PublicUser[]): PublicUser[] {
+  return [...a, ...b.filter((user) => !a.some((known) => known.id === user.id))];
+}
+
+type ConfirmProps = {
+  opened: boolean;
+  pending: boolean;
+  title: string;
+  onClose: () => void;
+  onConfirm: () => void;
+};
+
+function ConfirmDelete({ opened, pending, title, onClose, onConfirm }: ConfirmProps) {
+  const { t } = useTranslation();
+  return (
+    <Confirm
+      opened={opened}
+      title={t('common.delete')}
+      confirmLabel={t('common.delete')}
+      danger
+      pending={pending}
+      onClose={onClose}
+      onConfirm={onConfirm}
+    >
+      {t('card.confirmDelete', { name: title })}
+    </Confirm>
+  );
+}

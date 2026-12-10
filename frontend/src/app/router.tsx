@@ -2,24 +2,28 @@ import { createMemoryRouter, Navigate, type RouteObject } from 'react-router';
 
 import { AdminRoute, RequireAuth } from '@/app/RequireAuth';
 import { AppShell } from '@/app/AppShell';
+import { RouteError } from '@/app/RouteError';
 import { UsersPage } from '@/features/admin/UsersPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { SetupPage } from '@/features/auth/SetupPage';
-import { HomePage } from '@/features/home/HomePage';
+import { HomePage } from '@/features/boards/HomePage';
+import { BoardPage } from '@/features/board/BoardPage';
 import { NotFoundPage } from '@/features/home/NotFoundPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
 
 export const routes: RouteObject[] = [
-  { path: '/login', element: <LoginPage /> },
-  { path: '/setup', element: <SetupPage /> },
+  { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
+  { path: '/setup', element: <SetupPage />, errorElement: <RouteError /> },
   {
     path: '/',
     element: <RequireAuth />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <AppShell />,
         children: [
           { index: true, element: <HomePage /> },
+          { path: 'boards/:id', element: <BoardPage /> },
           { path: 'profile', element: <ProfilePage /> },
           {
             path: 'admin',
@@ -33,7 +37,7 @@ export const routes: RouteObject[] = [
       },
     ],
   },
-  { path: '*', element: <NotFoundPage /> },
+  { path: '*', element: <NotFoundPage />, errorElement: <RouteError /> },
 ];
 
 /** A router over the app routes that leaves the address bar alone; for tests. */

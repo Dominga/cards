@@ -3,6 +3,11 @@
     "name": "Cards",
     "tagline": "Family board and calendar"
   },
+  "error": {
+    "title": "The page did not open",
+    "text": "Try opening it again. If it keeps happening, refresh the app or ask the administrator.",
+    "again": "Open again"
+  },
   "common": {
     "loading": "Loading…",
     "required": "Required",
@@ -45,6 +50,7 @@
     "username": "User name",
     "password": "Password",
     "submit": "Sign in",
+    "showPassword": "Show the password",
     "errors": {
       "invalidCredentials": "Wrong user name or password."
     }
@@ -116,5 +122,71 @@
     "updateAvailable": "A new version is available.",
     "update": "Update",
     "later": "Later"
+  },
+  "boards": {
+    "title": "Boards",
+    "add": "New board",
+    "empty": "There are no boards yet. Create the first one, for example “Family” or “Renovation”.",
+    "name": "Board name",
+    "who": "Who sees the board",
+    "family": "The whole family",
+    "membersOnly": "Members only",
+    "members": "Members",
+    "membersHint": "A private board keeps at least one member.",
+    "confirmDelete": "Delete the board “{{name}}”? Its lists and cards go with it.",
+    "errors": {
+      "lastMember": "A private board or card needs at least one member."
+    }
+  },
+  "board": {
+    "about": "About the board",
+    "labels": "Labels",
+    "showDone": "Completed",
+    "addList": "Add a list",
+    "listName": "List name",
+    "addCard": "Add a card",
+    "cardTitle": "What has to be done?",
+    "confirmDeleteList": "Delete the list “{{name}}”? Its cards go with it.",
+    "doneTitle": "Completed cards",
+    "dragHint": "Press space to drag a card or a list. Move it with the arrow keys, cancel with escape, put it down with space.",
+    "doneEmpty": "Nothing has been completed yet."
+  },
+  "card": {
+    "list": "List",
+    "moveTo": "Move to the end of a list",
+    "who": "Who sees the card",
+    "members": "Members",
+    "labels": "Labels",
+    "noLabels": "This board has no labels yet.",
+    "start": "Start",
+    "due": "Due",
+    "time": "Time",
+    "description": "Add a description…",
+    "checklist": "Checklist",
+    "addItem": "Add an item",
+    "done": "Done",
+    "reopen": "Back to the board",
+    "confirmDelete": "Delete the card “{{name}}”?",
+    "errors": {
+      "stale": "Somebody changed the card before you. It is shown as it is now: check it and try again.",
+      "order": "The card cannot be due before it starts."
+    },
+    "titlePlaceholder": "What has to be done?",
+    "labelsMore": "Label",
+    "doneOn": "Completed {{date}}",
+    "updated": "Changed {{when}}"
+  },
+  "labels": {
+    "title": "Labels of the board",
+    "add": "New label",
+    "name": "Label name",
+    "color": "Color",
+    "empty": "No labels yet.",
+    "confirmDelete": "Delete the label? It disappears from every card of the board."
+  },
+  "due": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "overdue": "Overdue"
   }
 }

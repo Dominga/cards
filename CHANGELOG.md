@@ -20,8 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Profile: display name, interface language (Russian or English), which cards
   go to Reminders, password change.
 - Command line: `cards adduser`, `cards passwd`, `cards setup-token`.
-- Boards, lists and cards with labels, members, checklists and dates.
-  Boards, lists and cards change their order by naming their neighbours.
+- Boards, lists and cards: dragged into place with the mouse or by keyboard;
+  a card carries a description, start and due dates, labels, members and a
+  checklist, and a board has labels of its own. Boards, lists and cards change
+  their order by naming their neighbours.
+- A page that fails to show is replaced by a message in the language of the
+  family, with a way back to the boards.
 - Privacy per board and per card: a family board or card is there for
   everybody, a private one only for its members, and a private board or card
   always keeps at least one member.

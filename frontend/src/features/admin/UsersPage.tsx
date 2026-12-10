@@ -60,7 +60,7 @@ export function UsersPage() {
         ))}
       </SimpleGrid>
 
-      <Modal opened={createOpened} onClose={closeCreate} title={t('users.add')} centered size="sm">
+      <Modal opened={createOpened} onClose={closeCreate} title={t('users.add')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
         <UserForm key="new" user={null} onDone={closeCreate} />
       </Modal>
     </Stack>
@@ -127,11 +127,11 @@ function UserCard({ user }: { user: PublicUser }) {
         </Badge>
       </Group>
 
-      <Modal opened={editOpened} onClose={closeEdit} title={t('common.edit')} centered size="sm">
+      <Modal opened={editOpened} onClose={closeEdit} title={t('common.edit')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
         <UserForm key={user.id} user={user} onDone={closeEdit} />
       </Modal>
 
-      <Modal opened={confirmOpened} onClose={closeConfirm} title={t('common.delete')} centered size="sm">
+      <Modal opened={confirmOpened} onClose={closeConfirm} title={t('common.delete')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
         <Text size="sm">
           {t('users.confirmDelete', { name: user.display_name || user.username })}
         </Text>
@@ -235,6 +235,7 @@ function UserForm({ user, onDone }: { user: PublicUser | null; onDone: () => voi
         />
         <TextInput label={t('users.displayName')} {...form.getInputProps('display_name')} />
         <PasswordInput
+          visibilityToggleButtonProps={{ 'aria-label': t('auth.showPassword') }}
           label={editing ? t('users.newPassword') : t('users.password')}
           description={editing ? t('users.newPasswordHint') : undefined}
           withAsterisk={!editing}

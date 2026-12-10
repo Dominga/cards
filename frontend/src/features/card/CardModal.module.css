@@ -1,0 +1,48 @@
+.top {
+  flex: 1;
+  min-width: 0;
+}
+
+.chip {
+  text-transform: none;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.item {
+  padding: 2px 4px 2px 2px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.item:hover {
+  background: var(--mantine-color-gray-light);
+}
+
+.itemText {
+  flex: 1;
+  min-width: 0;
+}
+
+.removeItem {
+  opacity: 0.45;
+}
+
+.item:hover .removeItem,
+.removeItem:focus-visible {
+  opacity: 1;
+}
+
+.newItem {
+  margin-top: 4px;
+  padding: 4px 6px;
+}
+
+.newItem:focus-within {
+  background: var(--mantine-color-gray-light);
+  border-radius: var(--mantine-radius-sm);
+}
