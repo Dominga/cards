@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// ErrStale is returned when a change is based on a version of the card that
-// somebody else has replaced meanwhile.
+// ErrStale is returned when a change is based on a version of the card or the
+// event that somebody else has replaced meanwhile.
 var ErrStale = errors.New("changed by somebody else meanwhile")
 
 // ErrDone is returned when a done card is asked to move.
@@ -177,6 +177,46 @@ func (s *Store) CardsOfBoard(ctx context.Context, boardID, userID int64) ([]*Car
 		}
 		cards = append(cards, c)
 	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	if err := s.withCardExtras(ctx, cards); err != nil {
+		return nil, err
+	}
+	return cards, nil
+}
+
+// The first and the last day of a card: from the day it starts to the day it
+// is due, or the other one when only one of them is set.
+const (
+	cardFirstDay = `COALESCE(NULLIF(COALESCE(c.start_date, ''), ''), COALESCE(c.due_date, ''))`
+	cardLastDay  = `COALESCE(NULLIF(COALESCE(c.due_date, ''), ''), COALESCE(c.start_date, ''))`
+)
+
+// DatedCards returns the open cards the user may see that run through the days
+// fromDate to toDate, both inclusive: from the day a card starts to the day it
+// is due. They come by the day they start, the earliest first.
+func (s *Store) DatedCards(ctx context.Context, userID int64, fromDate, toDate string) ([]*Card, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+cardFrom+`
+		WHERE c.done_at IS NULL AND `+cardFirstDay+` != '' AND `+cardFirstDay+` <= ? AND `+cardLastDay+` >= ?
+			AND `+cardVisible+`
+		ORDER BY `+cardFirstDay+`, c.due_time, c.id`,
+		toDate, fromDate, userID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list dated cards: %w", err)
+	}
+	var cards []*Card
+	for rows.Next() {
+		c, err := scanCard(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		cards = append(cards, c)
+	}
+	// One connection: the cursor is closed before anything else is asked.
 	err = rows.Err()
 	rows.Close()
 	if err != nil {

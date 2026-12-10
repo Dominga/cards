@@ -81,6 +81,12 @@ func (s *Server) Mount(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/v1/cards/{id}", s.authed(s.deleteCard))
 	mux.Handle("POST /api/v1/cards/{id}/checklist", s.authed(s.addChecklistItem))
 
+	mux.Handle("GET /api/v1/calendar", s.authed(s.calendar))
+	mux.Handle("POST /api/v1/events", s.authed(s.createEvent))
+	mux.Handle("GET /api/v1/events/{id}", s.authed(s.getEvent))
+	mux.Handle("PATCH /api/v1/events/{id}", s.authed(s.updateEvent))
+	mux.Handle("DELETE /api/v1/events/{id}", s.authed(s.deleteEvent))
+
 	mux.Handle("PATCH /api/v1/labels/{id}", s.authed(s.updateLabel))
 	mux.Handle("DELETE /api/v1/labels/{id}", s.authed(s.deleteLabel))
 	mux.Handle("PATCH /api/v1/checklist/{id}", s.authed(s.updateChecklistItem))

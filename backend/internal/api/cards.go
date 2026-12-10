@@ -39,6 +39,7 @@ func toItemJSON(i *store.ChecklistItem) itemJSON {
 // single card is asked for.
 type cardJSON struct {
 	ID          int64  `json:"id"`
+	BoardID     int64  `json:"board_id"`
 	ListID      int64  `json:"list_id"`
 	Title       string `json:"title"`
 	Description string `json:"description"`

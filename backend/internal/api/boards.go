@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"cards/internal/store"
 	"cards/internal/web"
@@ -100,6 +99,7 @@ func toCardJSON(c *store.Card, users userIndex) cardJSON {
 	}
 	return cardJSON{
 		ID:             c.ID,
+		BoardID:        c.BoardID,
 		ListID:         c.ListID,
 		Title:          c.Title,
 		Description:    c.Description,
@@ -186,15 +186,11 @@ func notFound(w http.ResponseWriter) {
 // names the field in the error message.
 func cleanText(w http.ResponseWriter, text string, max int, what string) (string, bool) {
 	text = strings.TrimSpace(text)
-	switch {
-	case text == "":
+	if text == "" {
 		web.Error(w, http.StatusBadRequest, "validation", "The "+what+" is required.")
 		return "", false
-	case utf8.RuneCountInString(text) > max:
-		web.Error(w, http.StatusBadRequest, "validation", "The "+what+" is too long.")
-		return "", false
 	}
-	return text, true
+	return limitedText(w, text, max, what)
 }
 
 // visibilityOf maps an absent visibility to "all" and reports an unknown one.

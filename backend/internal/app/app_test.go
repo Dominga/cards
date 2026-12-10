@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,6 +65,56 @@ func TestDevelopmentSeedsDevAdmin(t *testing.T) {
 	if status := login(a.Handler(), DevAdmin.Username, DevAdmin.Password); status != http.StatusOK {
 		t.Errorf("dev admin login after restart: status %d, want 200", status)
 	}
+}
+
+// A development server starts with demo events in the days to come: timed
+// ones as instants, all-day ones as dates.
+func TestDevelopmentSeedsEvents(t *testing.T) {
+	a := newTestApp(t, config.Development, t.TempDir())
+	st := a.Store()
+	ctx := t.Context()
+	admin, err := st.UserByUsername(ctx, DevAdmin.Username)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first := time.Now()
+	last := first.AddDate(0, 0, 45)
+	from, to := store.FormatTime(first), store.FormatTime(last)
+	events, err := st.Events(ctx, admin.ID, from, to, first.Format("2006-01-02"), last.Format("2006-01-02"))
+	if want := len(samples[store.DefaultLocale].events); err != nil || len(events) != want {
+		t.Fatalf("events = %d (%v), want %d", len(events), err, want)
+	}
+	private, timed, allDay := 0, 0, 0
+	for _, e := range events {
+		if e.Visibility == store.VisibilityMembers {
+			private++
+			if len(e.Members) != 1 || e.Members[0] != admin.ID {
+				t.Errorf("members of the private event %q = %v", e.Title, e.Members)
+			}
+		}
+		if e.AllDay {
+			allDay++
+			if strings.Contains(e.StartAt, "T") || e.EndAt < e.StartAt {
+				t.Errorf("all-day event %q: %s .. %s", e.Title, e.StartAt, e.EndAt)
+			}
+		} else {
+			timed++
+			if !strings.HasSuffix(e.StartAt, "Z") || e.EndAt <= e.StartAt {
+				t.Errorf("timed event %q: %s .. %s", e.Title, e.StartAt, e.EndAt)
+			}
+		}
+	}
+	if want := len(samples[store.DefaultLocale].events); private != 1 || timed+allDay != want {
+		t.Errorf("private %d, timed %d, all-day %d of %d events", private, timed, allDay, want)
+	}
+}
+
+func boolToInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func TestProductionHasNoAccounts(t *testing.T) {
@@ -137,7 +188,6 @@ func TestDevelopmentSeedsSampleBoard(t *testing.T) {
 		t.Errorf("labels = %v (%v)", labels, err)
 	}
 	// Ten cards were put on the board, one of them completed.
-	// Ten cards were put on the board, one of them completed.
 	if total := len(cards) + len(done); total != 10 {
 		t.Errorf("cards on the sample board = %d, want 10", total)
 	}
@@ -162,11 +212,12 @@ func TestSampleLanguage(t *testing.T) {
 	}
 }
 
-// Both languages describe the same board: the same lists, the same number of
-// cards in each, and only labels that exist.
+// Both languages describe the same board and the same calendar: the same
+// lists, the same number of cards in each, the same events, and only labels
+// that exist.
 func TestSamplesHaveTheSameShape(t *testing.T) {
 	shape := func(s sample) []int {
-		shape := []int{len(s.lists)}
+		shape := []int{len(s.lists), len(s.events)}
 		for _, list := range s.lists {
 			shape = append(shape, len(list.cards))
 			for _, card := range list.cards {
@@ -176,6 +227,19 @@ func TestSamplesHaveTheSameShape(t *testing.T) {
 					}
 				}
 			}
+		}
+		for _, event := range s.events {
+			// 1 stands for an event with a time, 0 for an all-day one.
+			kind := 0
+			if event.at != "" {
+				kind = 1
+				if _, err := time.Parse("15:04", event.at); err != nil || event.duration <= 0 {
+					t.Errorf("event %q starts at %q for %d minutes", event.title, event.at, event.duration)
+				}
+			} else if event.days < 1 {
+				t.Errorf("all-day event %q lasts %d days", event.title, event.days)
+			}
+			shape = append(shape, kind, boolToInt(event.private))
 		}
 		return shape
 	}

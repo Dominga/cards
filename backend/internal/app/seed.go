@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -45,12 +46,30 @@ func prepareFirstRun(ctx context.Context, st *store.Store, cfg config.Config, lo
 	return nil
 }
 
-// sample is a demo board: its lists, the cards of each list and the labels.
+// sample is a demo board, with its lists, the cards of each list and the
+// labels, and the demo events of the calendar.
 type sample struct {
 	board       string
 	description string
 	labels      [][2]string
 	lists       []sampleList
+	events      []sampleEvent
+}
+
+type sampleEvent struct {
+	title    string
+	notes    string
+	location string
+	// inDays is the day of the event counted from today, days how long it lasts.
+	inDays int
+	days   int
+	// at is the time it starts, HH:MM; an event without it lasts the whole day.
+	at       string
+	duration int
+	color    string
+	// reminder is how many minutes before it rings; 0 for none.
+	reminder int
+	private  bool
 }
 
 type sampleList struct {
@@ -72,8 +91,10 @@ type sampleCard struct {
 	done      bool
 }
 
-// samples are the demo boards of development mode, by interface language.
-// Every sample must have the same structure in both languages.
+// samples are the demo boards of development mode, by interface language: the
+// board and the events of the calendar. Every sample must have the same
+// structure in both languages, and the days are counted from today so that the
+// demo calendar is never empty.
 var samples = map[string]sample{
 	"ru": {
 		board:       "Семья",
@@ -98,6 +119,16 @@ var samples = map[string]sample{
 				{title: "Продлить страховку на машину", labels: []int{1, 2}, dated: true, inDays: 20},
 			}},
 		},
+		events: []sampleEvent{
+			{title: "День рождения бабушки", inDays: 3, days: 1, color: "#be4bdb", notes: "Позвонить утром и спеть."},
+			{title: "Кино всей семьёй", inDays: 2, at: "19:00", duration: 120, color: "#2f9e44",
+				location: "Кинотеатр в торговом центре", reminder: 60},
+			{title: "Школьный спектакль", inDays: 6, at: "17:00", duration: 90, color: "#f08c00",
+				location: "Школа, актовый зал", notes: "Прийти пораньше: места не пронумерованы.", reminder: 1440},
+			{title: "Отпуск", inDays: 14, days: 7, color: "#1971c2"},
+			{title: "Свидание", inDays: 4, at: "20:00", duration: 120, color: "#e03131", private: true,
+				location: "Ресторан на набережной", reminder: 30},
+		},
 	},
 	"en": {
 		board:       "Family",
@@ -121,6 +152,16 @@ var samples = map[string]sample{
 				{title: "Book the dentist", dated: true, inDays: 7, at: "10:30"},
 				{title: "Renew the car insurance", labels: []int{1, 2}, dated: true, inDays: 20},
 			}},
+		},
+		events: []sampleEvent{
+			{title: "Grandma's birthday", inDays: 3, days: 1, color: "#be4bdb", notes: "Call in the morning and sing."},
+			{title: "Family night at the movies", inDays: 2, at: "19:00", duration: 120, color: "#2f9e44",
+				location: "The cinema at the mall", reminder: 60},
+			{title: "School play", inDays: 6, at: "17:00", duration: 90, color: "#f08c00",
+				location: "School auditorium", notes: "Come early: the seats are not numbered.", reminder: 1440},
+			{title: "Vacation", inDays: 14, days: 7, color: "#1971c2"},
+			{title: "Date night", inDays: 4, at: "20:00", duration: 120, color: "#e03131", private: true,
+				location: "The restaurant on the embankment", reminder: 30},
 		},
 	},
 }
@@ -162,8 +203,8 @@ func seedDevelopment(ctx context.Context, st *store.Store, cfg config.Config, lo
 	return nil
 }
 
-// seedSample stores a demo board with everything on it. owner is the creator
-// and the only member of what is private on it.
+// seedSample stores a demo board with everything on it and the demo events.
+// owner is the creator and the only member of what is private.
 func seedSample(ctx context.Context, st *store.Store, owner *store.User, demo sample) error {
 	board := &store.Board{Name: demo.board, Description: demo.description, Visibility: store.VisibilityAll, CreatedBy: owner.ID}
 	if err := st.CreateBoard(ctx, board, nil); err != nil {
@@ -224,6 +265,44 @@ func seedSample(ctx context.Context, st *store.Store, owner *store.User, demo sa
 					return err
 				}
 			}
+		}
+	}
+
+	for _, se := range demo.events {
+		event := &store.Event{
+			Title:      se.title,
+			Notes:      se.notes,
+			Location:   se.location,
+			AllDay:     se.at == "",
+			Color:      se.color,
+			Visibility: store.VisibilityAll,
+			CreatedBy:  owner.ID,
+		}
+		var members []int64
+		if se.private {
+			event.Visibility = store.VisibilityMembers
+			members = []int64{owner.ID}
+		}
+		// An all-day event keeps its days; one with a time is kept as an instant.
+		day := time.Now().AddDate(0, 0, se.inDays)
+		if se.at == "" {
+			event.StartAt = day.Format("2006-01-02")
+			event.EndAt = day.AddDate(0, 0, se.days-1).Format("2006-01-02")
+		} else {
+			clock, err := time.Parse("15:04", se.at)
+			if err != nil {
+				return fmt.Errorf("sample event %q: %w", se.title, err)
+			}
+			from := time.Date(day.Year(), day.Month(), day.Day(), clock.Hour(), clock.Minute(), 0, 0, time.Local)
+			event.StartAt = store.FormatTime(from)
+			event.EndAt = store.FormatTime(from.Add(time.Duration(se.duration) * time.Minute))
+			if se.reminder > 0 {
+				reminder := se.reminder
+				event.ReminderMinutes = &reminder
+			}
+		}
+		if err := st.CreateEvent(ctx, event, members); err != nil {
+			return err
 		}
 	}
 	return nil
