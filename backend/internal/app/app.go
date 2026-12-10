@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"cards/internal/api"
+	"cards/internal/backup"
 	"cards/internal/config"
 	"cards/internal/store"
 	"cards/internal/web"
@@ -92,6 +93,10 @@ func (a *App) Run(ctx context.Context) error {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
 	go a.housekeeping(ctx)
+	// A copy of the database a day, for as long as the server runs.
+	if a.cfg.BackupKeep > 0 {
+		go backup.Daily(ctx, a.cfg.DBPath(), a.cfg.BackupDir(), a.cfg.BackupKeep, a.log)
+	}
 
 	a.log.Info("cards is listening", "addr", a.cfg.Addr, "env", a.cfg.Env)
 

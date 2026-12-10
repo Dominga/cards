@@ -17,6 +17,7 @@ import (
 
 	"cards/internal/app"
 	"cards/internal/auth"
+	"cards/internal/backup"
 	"cards/internal/calcheck"
 	"cards/internal/config"
 	"cards/internal/store"
@@ -55,6 +56,8 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return setupToken(stdout)
 	case "caldav-check":
 		return caldavCheck(rest, stdin, stdout)
+	case "backup":
+		return backupNow(stdout)
 	case "version", "-v", "--version":
 		fmt.Fprintf(stdout, "cards %s\n", version)
 		return nil
@@ -76,6 +79,7 @@ Usage:
   cards setup-token   Print the one-time token that creates the first admin
   cards caldav-check  Send the requests of a calendar application and report each answer:
                        -url URL -name NAME [-password-stdin | -password PASS]
+  cards backup        Copy the database into the backup directory, keeping the last CARDS_BACKUP_KEEP
   cards version       Print the version
   cards help          Show this message
 
@@ -146,6 +150,24 @@ func caldavCheck(args []string, stdin io.Reader, stdout io.Writer) error {
 		os.Exit(1)
 	}
 	return err
+}
+
+// backupNow copies the database once, the way the server does it every day.
+// It may run while the server does: the database makes the copy itself.
+func backupNow(stdout io.Writer) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	res, err := backup.Run(context.Background(), cfg.DBPath(), cfg.BackupDir(), cfg.BackupKeep)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(stdout, "Database copied to", res.Written)
+	for _, name := range res.Removed {
+		fmt.Fprintln(stdout, "Removed", name)
+	}
+	return nil
 }
 
 // userOptions are the flags shared by the user commands.
