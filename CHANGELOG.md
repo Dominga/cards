@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-11
+
 ### Added
 
 - Cards can stand behind a reverse proxy that ends TLS somewhere else
@@ -56,6 +58,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answered property by property, and the place a phone gives to a list of
   reminders is kept for that user. Before, the phone asked about the account
   again and again and never reached its calendars.
+
+### Known issues
+
+- The time zone of an account has not been tried on a real iPhone at the
+  time of this release.
 
 ## [0.1.0] - 2026-12-10
 
