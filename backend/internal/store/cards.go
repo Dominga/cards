@@ -6,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
+
+	"cards/internal/recur"
 )
 
 // ErrStale is returned when a change is based on a version of the card or the
@@ -48,6 +51,8 @@ type Card struct {
 	ChecklistDone   int
 	ChecklistTotal  int
 	AttachmentCount int
+	// Attachments is only filled in for a single card that was asked for.
+	Attachments []*Attachment
 }
 
 // Done reports whether the card is completed.
@@ -256,8 +261,8 @@ func (s *Store) DoneCardsOfBoard(ctx context.Context, boardID, userID int64, lim
 	return cards, nil
 }
 
-// CardByID returns a card with its checklist, or ErrNotFound when there is no
-// such card for the user.
+// CardByID returns a card with its checklist and files, or ErrNotFound when
+// there is no such card for the user.
 func (s *Store) CardByID(ctx context.Context, id, userID int64) (*Card, error) {
 	c, err := scanCard(s.db.QueryRowContext(ctx, `SELECT `+cardColumns+cardFrom+`
 		WHERE c.id = ? AND `+cardVisible, id, userID, userID))
@@ -268,6 +273,9 @@ func (s *Store) CardByID(ctx context.Context, id, userID int64) (*Card, error) {
 		return nil, err
 	}
 	if c.Checklist, err = s.Checklist(ctx, c.ID); err != nil {
+		return nil, err
+	}
+	if c.Attachments, err = s.Attachments(ctx, c.ID); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -344,6 +352,8 @@ type CardChanges struct {
 	StartTime   *string
 	DueDate     *string
 	DueTime     *string
+	// Recurrence is the rule the card repeats by, "" for none.
+	Recurrence *string
 	// Labels and Members replace the whole list when given.
 	Labels  *[]int64
 	Members *[]int64
@@ -385,6 +395,7 @@ func (s *Store) UpdateCard(ctx context.Context, id int64, ch CardChanges) error 
 	set("start_time", ch.StartTime)
 	set("due_date", ch.DueDate)
 	set("due_time", ch.DueTime)
+	set("recurrence", ch.Recurrence)
 	if len(sets) > 0 {
 		sets = append(sets, `updated_at = ?`, `version = version + 1`)
 		args = append(args, Now(), id)
@@ -460,10 +471,15 @@ func (s *Store) MoveCard(ctx context.Context, id, listID, beforeID, afterID int6
 // SetCardDone completes a card or, with done false, sends it back to the list
 // it was done in, at the place it had there. A card that is already in the
 // asked state is left alone.
-func (s *Store) SetCardDone(ctx context.Context, id int64, done bool) error {
+//
+// A repeating card that is completed gets a copy for the next time it is due,
+// at the end of the same list; by is credited with it. When the card is sent
+// back, that copy goes away again, unless it was completed in the meantime.
+// The names of the files that went away with a copy are returned.
+func (s *Store) SetCardDone(ctx context.Context, id int64, done bool, by int64) ([]string, error) {
 	tx, err := s.Begin(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
 
@@ -480,47 +496,152 @@ func (s *Store) SetCardDone(ctx context.Context, id int64, done bool) error {
 	}
 	res, err := tx.ExecContext(ctx, query, args...)
 	if err != nil {
-		return fmt.Errorf("change the state of card %d: %w", id, err)
+		return nil, fmt.Errorf("change the state of card %d: %w", id, err)
 	}
 	changed, err := res.RowsAffected()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if changed == 0 {
 		// Either the card is in the asked state already, or there is no such card.
 		var exists bool
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM cards WHERE id = ?)`, id).Scan(&exists)
 		if err == nil && !exists {
-			return fmt.Errorf("card %d: %w", id, ErrNotFound)
+			return nil, fmt.Errorf("card %d: %w", id, ErrNotFound)
 		}
 		if err != nil {
-			return fmt.Errorf("read card %d: %w", id, err)
+			return nil, fmt.Errorf("read card %d: %w", id, err)
 		}
-		return nil
+		return nil, nil
+	}
+	var removed []string
+	if done {
+		if err := repeatCard(ctx, tx, id, by); err != nil {
+			return nil, err
+		}
+	} else if removed, err = dropCopies(ctx, tx, id); err != nil {
+		return nil, err
 	}
 	if err := TouchSync(ctx, tx); err != nil {
-		return err
+		return nil, err
 	}
-	return tx.Commit()
+	return removed, tx.Commit()
 }
 
-// DeleteCard removes a card with everything on it.
-func (s *Store) DeleteCard(ctx context.Context, id int64) error {
-	tx, err := s.Begin(ctx)
+// repeatCard makes, for a completed card that repeats, the card for the next
+// time it is due. The copy lies at the end of the same list with its days
+// moved on; the completed card stays where it is as history.
+func repeatCard(ctx context.Context, tx *sql.Tx, id, by int64) error {
+	var c Card
+	err := tx.QueryRowContext(ctx, `SELECT board_id, list_id, title, description, visibility,
+		COALESCE(start_date, ''), COALESCE(start_time, ''), COALESCE(due_date, ''), COALESCE(due_time, ''),
+		COALESCE(recurrence, '') FROM cards WHERE id = ?`, id).
+		Scan(&c.BoardID, &c.ListID, &c.Title, &c.Description, &c.Visibility,
+			&c.StartDate, &c.StartTime, &c.DueDate, &c.DueTime, &c.Recurrence)
+	if err != nil {
+		return fmt.Errorf("read card %d: %w", id, err)
+	}
+
+	if c.Recurrence == "" {
+		return nil
+	}
+
+	// The days count from the day the card was due, or started. A card
+	// completed later than that jumps over the times that were missed.
+	from := c.DueDate
+	if from == "" {
+		from = c.StartDate
+	}
+	anchor, err := recur.ParseDay(from)
+	if err != nil {
+		// Without a day to count from there is no next time.
+		return nil
+	}
+	base := anchor
+	if today, err := recur.ParseDay(time.Now().Format(recur.DayLayout)); err == nil && today.After(base) {
+		base = today
+	}
+	next, ok := recur.Next(c.Recurrence, anchor, base)
+	if !ok {
+		return nil
+	}
+	shift := int(next.Sub(anchor).Hours() / 24)
+	moved := func(day string) any {
+		if day == "" {
+			return nil
+		}
+		return recur.AddDays(day, shift)
+	}
+
+	position, err := endPosition(ctx, tx, cardSeq, c.ListID)
 	if err != nil {
 		return err
+	}
+	now := Now()
+	res, err := tx.ExecContext(ctx, `INSERT INTO cards
+		(board_id, list_id, title, description, position, visibility, start_date, start_time, due_date, due_time,
+			recurrence, source_id, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		c.BoardID, c.ListID, c.Title, c.Description, position, c.Visibility,
+		moved(c.StartDate), nullableText(c.StartTime), moved(c.DueDate), nullableText(c.DueTime),
+		c.Recurrence, id, nullableID(by), now, now)
+	if err != nil {
+		return fmt.Errorf("repeat card: %w", err)
+	}
+	nextID, err := res.LastInsertId()
+	if err != nil {
+		return err
+	}
+	// The copy carries what was on the card. The checklist starts afresh:
+	// what was ticked is not carried over.
+	for _, query := range []string{
+		`INSERT INTO card_labels (card_id, label_id) SELECT ?, label_id FROM card_labels WHERE card_id = ?`,
+		`INSERT INTO card_members (card_id, user_id) SELECT ?, user_id FROM card_members WHERE card_id = ?`,
+		`INSERT INTO checklist_items (card_id, text, position) SELECT ?, text, position FROM checklist_items WHERE card_id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, query, nextID, id); err != nil {
+			return fmt.Errorf("copy onto the next card: %w", err)
+		}
+	}
+	return nil
+}
+
+// dropCopies removes the cards that were made for the next times from the card
+// sourceID, as long as they are not completed, and lists their stored files.
+func dropCopies(ctx context.Context, tx *sql.Tx, sourceID int64) ([]string, error) {
+	files, err := storedFiles(ctx, tx, `SELECT stored_name FROM attachments WHERE card_id IN
+		(SELECT id FROM cards WHERE source_id = ? AND done_at IS NULL)`, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM cards WHERE source_id = ? AND done_at IS NULL`, sourceID); err != nil {
+		return nil, fmt.Errorf("remove the copies of card %d: %w", sourceID, err)
+	}
+	return files, nil
+}
+
+// DeleteCard removes a card with everything on it and returns the names of
+// the files that were stored for it.
+func (s *Store) DeleteCard(ctx context.Context, id int64) ([]string, error) {
+	tx, err := s.Begin(ctx)
+	if err != nil {
+		return nil, err
 	}
 	defer tx.Rollback()
 
+	files, err := storedFiles(ctx, tx, `SELECT stored_name FROM attachments WHERE card_id = ?`, id)
+	if err != nil {
+		return nil, err
+	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM cards WHERE id = ?`, id)
 	if err != nil {
-		return fmt.Errorf("delete card: %w", err)
+		return nil, fmt.Errorf("delete card: %w", err)
 	}
 	if err := touched(res, "card", id); err != nil {
-		return err
+		return nil, err
 	}
 	if err := TouchSync(ctx, tx); err != nil {
-		return err
+		return nil, err
 	}
-	return tx.Commit()
+	return files, tx.Commit()
 }

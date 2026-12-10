@@ -483,25 +483,31 @@ func (s *Store) MoveBoard(ctx context.Context, id, beforeID, afterID int64) erro
 	return tx.Commit()
 }
 
-// DeleteBoard removes a board together with its lists and cards.
-func (s *Store) DeleteBoard(ctx context.Context, id int64) error {
+// DeleteBoard removes a board together with its lists and cards, and returns
+// the names of the files that were stored on its cards.
+func (s *Store) DeleteBoard(ctx context.Context, id int64) ([]string, error) {
 	tx, err := s.Begin(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
 
+	files, err := storedFiles(ctx, tx, `SELECT stored_name FROM attachments WHERE card_id IN
+		(SELECT id FROM cards WHERE board_id = ?)`, id)
+	if err != nil {
+		return nil, err
+	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM boards WHERE id = ?`, id)
 	if err != nil {
-		return fmt.Errorf("delete board: %w", err)
+		return nil, fmt.Errorf("delete board: %w", err)
 	}
 	if err := touched(res, "board", id); err != nil {
-		return err
+		return nil, err
 	}
 	if err := TouchSync(ctx, tx); err != nil {
-		return err
+		return nil, err
 	}
-	return tx.Commit()
+	return files, tx.Commit()
 }
 
 // List is a column of a board.
@@ -601,24 +607,30 @@ func (s *Store) MoveList(ctx context.Context, boardID, id, beforeID, afterID int
 	return tx.Commit()
 }
 
-// DeleteList removes a list together with its cards.
-func (s *Store) DeleteList(ctx context.Context, id int64) error {
+// DeleteList removes a list together with its cards, and returns the names
+// of the files that were stored on them.
+func (s *Store) DeleteList(ctx context.Context, id int64) ([]string, error) {
 	tx, err := s.Begin(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
 
+	files, err := storedFiles(ctx, tx, `SELECT stored_name FROM attachments WHERE card_id IN
+		(SELECT id FROM cards WHERE list_id = ?)`, id)
+	if err != nil {
+		return nil, err
+	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM lists WHERE id = ?`, id)
 	if err != nil {
-		return fmt.Errorf("delete list: %w", err)
+		return nil, fmt.Errorf("delete list: %w", err)
 	}
 	if err := touched(res, "list", id); err != nil {
-		return err
+		return nil, err
 	}
 	// The dated cards of the list disappear from the calendars.
 	if err := TouchSync(ctx, tx); err != nil {
-		return err
+		return nil, err
 	}
-	return tx.Commit()
+	return files, tx.Commit()
 }

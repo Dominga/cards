@@ -97,26 +97,33 @@ func toCardJSON(c *store.Card, users userIndex) cardJSON {
 	for _, it := range c.Checklist {
 		items = append(items, toItemJSON(&it))
 	}
+	files := make([]attachmentJSON, 0, len(c.Attachments))
+	for _, a := range c.Attachments {
+		files = append(files, toAttachmentJSON(a))
+	}
 	return cardJSON{
-		ID:             c.ID,
-		BoardID:        c.BoardID,
-		ListID:         c.ListID,
-		Title:          c.Title,
-		Description:    c.Description,
-		Visibility:     c.Visibility,
-		StartDate:      c.StartDate,
-		StartTime:      c.StartTime,
-		DueDate:        c.DueDate,
-		DueTime:        c.DueTime,
-		DoneAt:         c.DoneAt,
-		CreatedAt:      c.CreatedAt,
-		UpdatedAt:      c.UpdatedAt,
-		Version:        c.Version,
-		Labels:         labels,
-		Members:        users.list(c.Members),
-		Checklist:      items,
-		ChecklistDone:  c.ChecklistDone,
-		ChecklistTotal: c.ChecklistTotal,
+		ID:              c.ID,
+		BoardID:         c.BoardID,
+		ListID:          c.ListID,
+		Title:           c.Title,
+		Description:     c.Description,
+		Visibility:      c.Visibility,
+		StartDate:       c.StartDate,
+		StartTime:       c.StartTime,
+		DueDate:         c.DueDate,
+		DueTime:         c.DueTime,
+		Recurrence:      c.Recurrence,
+		DoneAt:          c.DoneAt,
+		CreatedAt:       c.CreatedAt,
+		UpdatedAt:       c.UpdatedAt,
+		Version:         c.Version,
+		Labels:          labels,
+		Members:         users.list(c.Members),
+		Checklist:       items,
+		ChecklistDone:   c.ChecklistDone,
+		ChecklistTotal:  c.ChecklistTotal,
+		AttachmentCount: c.AttachmentCount,
+		Attachments:     files,
 	}
 }
 
@@ -492,10 +499,12 @@ func (s *Server) deleteBoard(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.visibleBoard(w, r, id); !ok {
 		return
 	}
-	if err := s.store.DeleteBoard(r.Context(), id); err != nil {
+	files, err := s.store.DeleteBoard(r.Context(), id)
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	s.removeFiles(files...)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -597,9 +606,11 @@ func (s *Server) deleteList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := s.store.DeleteList(r.Context(), list.ID); err != nil {
+	files, err := s.store.DeleteList(r.Context(), list.ID)
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	s.removeFiles(files...)
 	w.WriteHeader(http.StatusNoContent)
 }

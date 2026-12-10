@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"testing"
 	"time"
@@ -33,9 +34,13 @@ type env struct {
 	client *http.Client
 	store  *store.Store
 	csrf   string
+	// files is the directory the uploaded files of this installation live in.
+	files string
 }
 
-func newEnv(t *testing.T) *env {
+// newEnv builds a test installation. A number given becomes the upload limit
+// in bytes.
+func newEnv(t *testing.T, maxBytes ...int64) *env {
 	t.Helper()
 
 	st, err := store.Open(t.Context(), ":memory:")
@@ -43,19 +48,30 @@ func newEnv(t *testing.T) *env {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { st.Close() })
+	// The uploaded files of the tests live in a directory of their own.
+	cfg := testConfig(t, config.Development)
+	if len(maxBytes) > 0 {
+		cfg.MaxAttachmentBytes = maxBytes[0]
+	}
+	if err := os.MkdirAll(cfg.FilesDir(), 0o755); err != nil {
+		t.Fatalf("create files directory: %v", err)
+	}
 
-	s := New(st, testConfig(config.Development), discardLogger(), "test")
+	s := New(st, cfg, discardLogger(), "test")
 	mux := http.NewServeMux()
 	s.Mount(mux)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return &env{t: t, srv: srv, client: newJarClient(), store: st}
+	return &env{t: t, srv: srv, client: newJarClient(), store: st, files: cfg.FilesDir()}
 }
 
-func testConfig(env string) config.Config {
+// testConfig is a configuration whose data directory is emptied when the test ends.
+func testConfig(t *testing.T, env string) config.Config {
+	t.Helper()
 	return config.Config{
 		Env:                env,
+		DataDir:            t.TempDir(),
 		SessionTTL:         time.Hour,
 		AllDayReminder:     "09:00",
 		MaxAttachmentBytes: 25 << 20,
@@ -552,7 +568,7 @@ func TestProductionCookie(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s := New(st, testConfig(config.Production), discardLogger(), "test")
+	s := New(st, testConfig(t, config.Production), discardLogger(), "test")
 	mux := http.NewServeMux()
 	s.Mount(mux)
 

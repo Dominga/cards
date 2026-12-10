@@ -24,7 +24,7 @@ func TestCanceledRequestIsNotAFailure(t *testing.T) {
 	t.Cleanup(func() { st.Close() })
 
 	var logs bytes.Buffer
-	s := New(st, testConfig(config.Development), slog.New(slog.NewTextHandler(&logs, nil)), "test")
+	s := New(st, testConfig(t, config.Development), slog.New(slog.NewTextHandler(&logs, nil)), "test")
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

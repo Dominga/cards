@@ -102,6 +102,17 @@ func TestOpenUpgradesAnOlderDatabase(t *testing.T) {
 		VALUES ('session', 1, 'csrf', '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}
+	// A board with a card on it, from before cards could repeat.
+	for _, query := range []string{
+		`INSERT INTO boards (id, name, visibility, position, created_at) VALUES (1, 'Home', 'all', 65536, '2026-01-01T00:00:00Z')`,
+		`INSERT INTO lists (id, board_id, name, position, created_at) VALUES (1, 1, 'To do', 65536, '2026-01-01T00:00:00Z')`,
+		`INSERT INTO cards (id, board_id, list_id, title, position, created_at, updated_at)
+			VALUES (1, 1, 1, 'Task', 65536, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
+	} {
+		if _, err := old.ExecContext(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
 	old.Close()
 
 	// Opening applies what is missing and keeps the data.
@@ -118,6 +129,15 @@ func TestOpenUpgradesAnOlderDatabase(t *testing.T) {
 	}
 	if sess.LastSeenAt != "" || sess.User.Username != "admin" {
 		t.Errorf("session after the upgrade = %+v (user %s)", sess, sess.User.Username)
+	}
+	card, err := s.CardByID(ctx, 1, 1)
+	if err != nil || card.Title != "Task" || card.Recurrence != "" {
+		t.Errorf("card after the upgrade = %+v (%v)", card, err)
+	}
+	// The card was not made from another one.
+	var made int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM cards WHERE source_id IS NOT NULL`).Scan(&made); err != nil || made != 0 {
+		t.Errorf("cards made from another one after the upgrade = %d (%v)", made, err)
 	}
 }
 

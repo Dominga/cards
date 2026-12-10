@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"cards/internal/config"
+	"cards/internal/recur"
 	"cards/internal/store"
 )
 
@@ -187,9 +188,22 @@ func TestDevelopmentSeedsSampleBoard(t *testing.T) {
 	if err != nil || len(labels) != 4 {
 		t.Errorf("labels = %v (%v)", labels, err)
 	}
-	// Ten cards were put on the board, one of them completed.
-	if total := len(cards) + len(done); total != 10 {
-		t.Errorf("cards on the sample board = %d, want 10", total)
+	// Eleven cards were put on the board, one of them completed.
+	if total := len(cards) + len(done); total != 11 {
+		t.Errorf("cards on the sample board = %d, want 11", total)
+	}
+	// Three of them come back.
+	repeating := 0
+	for _, c := range cards {
+		if c.Recurrence != "" {
+			repeating++
+			if c.DueDate == "" {
+				t.Errorf("card %q repeats without a day", c.Title)
+			}
+		}
+	}
+	if repeating != 3 {
+		t.Errorf("repeating cards on the sample board = %d, want 3", repeating)
 	}
 }
 
@@ -224,6 +238,15 @@ func TestSamplesHaveTheSameShape(t *testing.T) {
 				for _, l := range card.labels {
 					if l >= len(s.labels) {
 						t.Errorf("card %q uses label %d of %d", card.title, l, len(s.labels))
+					}
+				}
+				// Only a dated card can repeat, by a rule the server understands.
+				if card.repeat != "" {
+					if !card.dated {
+						t.Errorf("card %q repeats without a day", card.title)
+					}
+					if rule, err := recur.Canonical(card.repeat); err != nil || rule != card.repeat {
+						t.Errorf("card %q repeats by %q, which is not a rule as they are stored (%q, %v)", card.title, card.repeat, rule, err)
 					}
 				}
 			}

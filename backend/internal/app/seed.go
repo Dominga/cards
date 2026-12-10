@@ -84,9 +84,11 @@ type sampleCard struct {
 	labels  []int
 	private bool
 	// dated cards are due in so many days (negative: overdue), at a time or not.
-	dated     bool
-	inDays    int
-	at        string
+	dated  bool
+	inDays int
+	at     string
+	// repeat is the rule a dated card comes back by.
+	repeat    string
 	checklist []string
 	done      bool
 }
@@ -110,11 +112,12 @@ var samples = map[string]sample{
 			{name: "Дом", cards: []sampleCard{
 				{title: "Вызвать сантехника", labels: []int{0, 3}, dated: true, inDays: 0, description: "Капает кран на кухне."},
 				{title: "Вернуть книги в библиотеку", labels: []int{3}, dated: true, inDays: -2},
-				{title: "Поменять фильтр воды", labels: []int{3}, dated: true, inDays: 9},
+				{title: "Поменять фильтр воды", labels: []int{3}, dated: true, inDays: 9, repeat: "FREQ=MONTHLY;INTERVAL=3"},
+				{title: "Полить цветы", labels: []int{3}, dated: true, inDays: 0, repeat: "FREQ=WEEKLY"},
 				{title: "Повесить полки", labels: []int{3}, done: true, checklist: []string{"Купить дюбели", "Найти уровень"}},
 			}},
 			{name: "Дела", cards: []sampleCard{
-				{title: "Оплатить коммунальные счета", labels: []int{1}, dated: true, inDays: 2},
+				{title: "Оплатить коммунальные счета", labels: []int{1}, dated: true, inDays: 2, repeat: "FREQ=MONTHLY"},
 				{title: "Записаться к стоматологу", dated: true, inDays: 7, at: "10:30"},
 				{title: "Продлить страховку на машину", labels: []int{1, 2}, dated: true, inDays: 20},
 			}},
@@ -144,11 +147,12 @@ var samples = map[string]sample{
 			{name: "Home", cards: []sampleCard{
 				{title: "Call the plumber", labels: []int{0, 3}, dated: true, inDays: 0, description: "The kitchen tap is dripping."},
 				{title: "Return the books to the library", labels: []int{3}, dated: true, inDays: -2},
-				{title: "Change the water filter", labels: []int{3}, dated: true, inDays: 9},
+				{title: "Change the water filter", labels: []int{3}, dated: true, inDays: 9, repeat: "FREQ=MONTHLY;INTERVAL=3"},
+				{title: "Water the plants", labels: []int{3}, dated: true, inDays: 0, repeat: "FREQ=WEEKLY"},
 				{title: "Put up the shelves", labels: []int{3}, done: true, checklist: []string{"Buy wall plugs", "Find the level"}},
 			}},
 			{name: "Errands", cards: []sampleCard{
-				{title: "Pay the utility bills", labels: []int{1}, dated: true, inDays: 2},
+				{title: "Pay the utility bills", labels: []int{1}, dated: true, inDays: 2, repeat: "FREQ=MONTHLY"},
 				{title: "Book the dentist", dated: true, inDays: 7, at: "10:30"},
 				{title: "Renew the car insurance", labels: []int{1, 2}, dated: true, inDays: 20},
 			}},
@@ -235,6 +239,7 @@ func seedSample(ctx context.Context, st *store.Store, owner *store.User, demo sa
 				Visibility:  store.VisibilityAll,
 				DueDate:     dueDate(sc.dated, sc.inDays),
 				DueTime:     sc.at,
+				Recurrence:  sc.repeat,
 				CreatedBy:   owner.ID,
 			}
 			var members []int64
@@ -261,7 +266,7 @@ func seedSample(ctx context.Context, st *store.Store, owner *store.User, demo sa
 				}
 			}
 			if sc.done {
-				if err := st.SetCardDone(ctx, card.ID, true); err != nil {
+				if _, err := st.SetCardDone(ctx, card.ID, true, owner.ID); err != nil {
 					return err
 				}
 			}

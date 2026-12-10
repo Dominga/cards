@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"cards/internal/recur"
 	"cards/internal/store"
 	"cards/internal/web"
 )
@@ -35,8 +36,8 @@ func toItemJSON(i *store.ChecklistItem) itemJSON {
 	return itemJSON{ID: i.ID, Text: i.Text, Checked: i.Done()}
 }
 
-// cardJSON is a card as the API shows it. Checklist is only filled in when a
-// single card is asked for.
+// cardJSON is a card as the API shows it. Checklist and Attachments are only
+// filled in when a single card is asked for.
 type cardJSON struct {
 	ID          int64  `json:"id"`
 	BoardID     int64  `json:"board_id"`
@@ -48,17 +49,21 @@ type cardJSON struct {
 	StartTime   string `json:"start_time"`
 	DueDate     string `json:"due_date"`
 	DueTime     string `json:"due_time"`
+	// Recurrence is the rule the card repeats by, "" when it does not.
+	Recurrence string `json:"recurrence"`
 	// DoneAt is set while the card is completed.
 	DoneAt    string `json:"done_at,omitempty"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
 	// Version grows with every change; a change based on an older one is refused.
-	Version        int          `json:"version"`
-	Labels         []labelJSON  `json:"labels"`
-	Members        []publicUser `json:"members"`
-	Checklist      []itemJSON   `json:"checklist,omitempty"`
-	ChecklistDone  int          `json:"checklist_done"`
-	ChecklistTotal int          `json:"checklist_total"`
+	Version         int              `json:"version"`
+	Labels          []labelJSON      `json:"labels"`
+	Members         []publicUser     `json:"members"`
+	Checklist       []itemJSON       `json:"checklist,omitempty"`
+	ChecklistDone   int              `json:"checklist_done"`
+	ChecklistTotal  int              `json:"checklist_total"`
+	AttachmentCount int              `json:"attachment_count"`
+	Attachments     []attachmentJSON `json:"attachments,omitempty"`
 }
 
 // cardChanges is the body of the card endpoints. For POST only the title is
@@ -71,6 +76,7 @@ type cardChanges struct {
 	StartTime   *string  `json:"start_time"`
 	DueDate     *string  `json:"due_date"`
 	DueTime     *string  `json:"due_time"`
+	Recurrence  *string  `json:"recurrence"`
 	LabelIDs    *[]int64 `json:"label_ids"`
 	MemberIDs   *[]int64 `json:"member_ids"`
 	Version     *int     `json:"version"`
@@ -189,6 +195,19 @@ func (s *Server) cardPatch(w http.ResponseWriter, r *http.Request, card *store.C
 		web.Error(w, http.StatusBadRequest, "validation", problem)
 		return ch, false
 	}
+	if req.Recurrence != nil {
+		rule, err := recur.Canonical(strings.TrimSpace(*req.Recurrence))
+		if err != nil {
+			web.Error(w, http.StatusBadRequest, "validation", "The repeat rule is not understood.")
+			return ch, false
+		}
+		next.Recurrence, ch.Recurrence = rule, &rule
+	}
+	// The days of a repeating card count from a day it has.
+	if next.Recurrence != "" && next.StartDate == "" && next.DueDate == "" {
+		web.Error(w, http.StatusBadRequest, "needs_date", "A repeating card needs a date.")
+		return ch, false
+	}
 
 	// Labels are the ones of the board the card lies on.
 	if req.LabelIDs != nil {
@@ -275,6 +294,7 @@ func (s *Server) createCard(w http.ResponseWriter, r *http.Request) {
 		StartTime:   deref(ch.StartTime),
 		DueDate:     deref(ch.DueDate),
 		DueTime:     deref(ch.DueTime),
+		Recurrence:  deref(ch.Recurrence),
 		CreatedBy:   me,
 	}
 	if ch.Visibility != nil {
@@ -401,10 +421,13 @@ func (s *Server) setDone(w http.ResponseWriter, r *http.Request, done bool) {
 	if _, ok := s.visibleCard(w, r, id); !ok {
 		return
 	}
-	if err := s.store.SetCardDone(r.Context(), id, done); err != nil {
+	// A repeating card that comes back takes its copy away, files included.
+	removed, err := s.store.SetCardDone(r.Context(), id, done, current(r).ID)
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	s.removeFiles(removed...)
 	s.writeCard(w, r, http.StatusOK, id)
 }
 
@@ -417,10 +440,12 @@ func (s *Server) deleteCard(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.visibleCard(w, r, id); !ok {
 		return
 	}
-	if err := s.store.DeleteCard(r.Context(), id); err != nil {
+	files, err := s.store.DeleteCard(r.Context(), id)
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	s.removeFiles(files...)
 	w.WriteHeader(http.StatusNoContent)
 }
 

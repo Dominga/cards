@@ -10,6 +10,7 @@ import (
 
 	"cards/internal/auth"
 	"cards/internal/config"
+	"cards/internal/files"
 	"cards/internal/store"
 	"cards/internal/web"
 )
@@ -22,7 +23,9 @@ const (
 
 // Server carries the dependencies of the API handlers.
 type Server struct {
-	store    *store.Store
+	store *store.Store
+	// files is the directory the uploaded files live in.
+	files    files.Dir
 	cfg      config.Config
 	log      *slog.Logger
 	sessions *auth.Sessions
@@ -30,10 +33,12 @@ type Server struct {
 	version  string
 }
 
-// New builds the API on top of the store.
+// New builds the API on top of the store. The directory of the uploaded files
+// must exist.
 func New(st *store.Store, cfg config.Config, log *slog.Logger, version string) *Server {
 	return &Server{
 		store:    st,
+		files:    files.Dir(cfg.FilesDir()),
 		cfg:      cfg,
 		log:      log,
 		sessions: auth.NewSessions(st, cfg.SessionTTL, cfg.IsProduction()),
@@ -80,6 +85,9 @@ func (s *Server) Mount(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/cards/{id}/reopen", s.authed(s.reopenCard))
 	mux.Handle("DELETE /api/v1/cards/{id}", s.authed(s.deleteCard))
 	mux.Handle("POST /api/v1/cards/{id}/checklist", s.authed(s.addChecklistItem))
+	mux.Handle("POST /api/v1/cards/{id}/attachments", s.authed(s.uploadAttachment))
+	mux.Handle("GET /api/v1/attachments/{id}", s.authed(s.downloadAttachment))
+	mux.Handle("DELETE /api/v1/attachments/{id}", s.authed(s.deleteAttachment))
 
 	mux.Handle("GET /api/v1/calendar", s.authed(s.calendar))
 	mux.Handle("POST /api/v1/events", s.authed(s.createEvent))
