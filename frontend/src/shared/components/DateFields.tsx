@@ -1,4 +1,5 @@
 import { DatePickerInput, TimeInput } from '@mantine/dates';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useDraft } from '@/shared/lib/useDraft';
@@ -7,10 +8,14 @@ type Props = {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** Whether the day can be taken off; an event always has one. */
+  clearable?: boolean;
+  /** What is wrong with the day, if anything. */
+  error?: ReactNode;
 };
 
-/** A day of the card, as YYYY-MM-DD. Choosing a day saves it. */
-export function DateField({ label, value, onChange }: Props) {
+/** A day, as YYYY-MM-DD. Choosing a day reports it. */
+export function DateField({ label, value, onChange, clearable = true, error }: Props) {
   const { i18n } = useTranslation();
   return (
     <DatePickerInput
@@ -19,7 +24,8 @@ export function DateField({ label, value, onChange }: Props) {
       valueFormat="D MMM YYYY"
       value={value || null}
       onChange={(next) => onChange(next ?? '')}
-      clearable
+      error={error}
+      clearable={clearable}
       allowDeselect={false}
       // In its own layer, so that the calendar is not cut off by the window of the card.
       popoverProps={{ withinPortal: true, shadow: 'md', returnFocus: false }}

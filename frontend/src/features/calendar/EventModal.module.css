@@ -1,0 +1,18 @@
+/* A round color button; the chosen one is ringed. */
+.swatch {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+/* The chosen one is ringed, with a gap the color of the window. */
+.swatch[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--mantine-color-body), 0 0 0 4px var(--mantine-color-gray-6);
+}
+
+.swatch:focus-visible {
+  outline: 2px solid var(--mantine-color-blue-outline);
+  outline-offset: 2px;
+}

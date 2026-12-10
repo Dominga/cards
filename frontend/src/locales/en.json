@@ -135,7 +135,7 @@
     "membersHint": "A private board keeps at least one member.",
     "confirmDelete": "Delete the board “{{name}}”? Its lists and cards go with it.",
     "errors": {
-      "lastMember": "A private board or card needs at least one member."
+      "lastMember": "A private board, card or event needs at least one member."
     }
   },
   "board": {
@@ -188,5 +188,87 @@
     "today": "Today",
     "tomorrow": "Tomorrow",
     "overdue": "Overdue"
+  },
+  "calendar": {
+    "title": "Calendar",
+    "addEvent": "New event",
+    "previous": "Previous",
+    "next": "Next",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "today": "Today",
+    "views": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "year": "Year"
+    },
+    "switchView": {
+      "day": "Show the day",
+      "week": "Show the week",
+      "month": "Show the month",
+      "year": "Show the year"
+    },
+    "viewSelect": "Calendar view",
+    "allDay": "All day",
+    "agenda": "Agenda",
+    "noEvents": "Nothing here.",
+    "more": "{{count}} more",
+    "timeSlot": "Time",
+    "selectMonth": "Month",
+    "selectYear": "Year",
+    "layers": {
+      "events": "Events",
+      "cards": "Cards"
+    }
+  },
+  "event": {
+    "title": "Event",
+    "new": "New event",
+    "name": "Title",
+    "namePlaceholder": "What is planned?",
+    "allDay": "All day",
+    "start": "Starts",
+    "end": "Ends",
+    "time": "Time",
+    "location": "Place",
+    "notes": "Notes",
+    "color": "Color",
+    "colorDefault": "Blue, the color of an event without one of its own",
+    "reminder": "Reminder",
+    "noReminder": "None",
+    "reminderHint": "Arrives in Calendar on the iPhone.",
+    "reminderIn": "{{minutes}} minutes before",
+    "reminderOptions": {
+      "10": "10 minutes before",
+      "30": "30 minutes before",
+      "60": "An hour before",
+      "120": "2 hours before",
+      "1440": "A day before",
+      "2880": "2 days before",
+      "10080": "A week before"
+    },
+    "who": "Who sees the event",
+    "confirmDelete": "Delete the event “{{name}}”?",
+    "updated": "Changed {{when}}",
+    "colors": {
+      "green": "Green",
+      "lime": "Lime",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "red": "Red",
+      "pink": "Pink",
+      "violet": "Violet",
+      "blue": "Blue",
+      "cyan": "Cyan",
+      "teal": "Teal",
+      "brown": "Brown",
+      "gray": "Gray"
+    },
+    "errors": {
+      "title": "The event needs a title.",
+      "order": "The event cannot end before it starts.",
+      "stale": "Somebody changed the event before you. If your version is right, save it again."
+    }
   }
 }

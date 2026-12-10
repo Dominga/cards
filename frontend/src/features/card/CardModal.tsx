@@ -9,11 +9,12 @@ import { useTranslation } from 'react-i18next';
 import { useCard, useDeleteCard, useMoveCardToList, useSetCardDone, useUpdateCard, type CardChange } from '@/shared/api/boardQueries';
 import { errorKey } from '@/shared/api/errors';
 import { useUsers } from '@/shared/api/queries';
-import type { Board, BoardList, Card, Label, PublicUser, Visibility } from '@/shared/api/types';
+import type { Board, BoardList, BoardDetail, Card, Label, Visibility } from '@/shared/api/types';
 import { DateField, TimeField } from '@/shared/components/DateFields';
 import { Confirm } from '@/shared/components/Confirm';
 import { ErrorState } from '@/shared/components/ErrorState';
 import { UserSelect } from '@/shared/components/UserSelect';
+import { unionUsers } from '@/shared/lib/name';
 import { reportError } from '@/shared/lib/report';
 import { useDraft } from '@/shared/lib/useDraft';
 
@@ -22,22 +23,28 @@ import { LabelPicker } from './LabelPicker';
 import classes from './CardModal.module.css';
 
 type Props = {
-  boardId: number;
   cardId: number | null;
-  board: Board;
-  lists: BoardList[];
-  labels: Label[];
+  /** The board of the card with its lists and labels. It can be absent while the board of a card opened from the calendar is still loading. */
+  home: BoardDetail | null;
+  /** Why there is nothing to show, when the card or its board could not be loaded. */
+  problem?: string;
   onClose: () => void;
 };
 
 /** One card, opened over its board. On a phone the window takes the whole screen. */
-export function CardModal({ boardId, cardId, board, lists, labels, onClose }: Props) {
+export function CardModal({ cardId, home, problem, onClose }: Props) {
   const { t } = useTranslation();
   const narrow = useMediaQuery('(max-width: 48rem)');
   // While the window closes there is no card in the address any more; the last one is still shown.
   const [shownId, setShownId] = useState(cardId);
   if (cardId !== null && cardId !== shownId) setShownId(cardId);
   const card = useCard(cardId ?? shownId);
+  // The same goes for the board of a card opened from the calendar. While a
+  // window is open only the board of its card will do; another one is still loading.
+  const [lastHome, setLastHome] = useState(home);
+  if (home && home !== lastHome) setLastHome(home);
+  const shown = cardId === null ? lastHome : home;
+  const failure = problem ?? (card.isError ? t(errorKey(card.error)) : null);
 
   return (
     <Modal
@@ -52,16 +59,24 @@ export function CardModal({ boardId, cardId, board, lists, labels, onClose }: Pr
         body: { overflowY: 'auto' },
       }}
     >
-      {card.data ? (
-        <CardDetails key={card.data.id} card={card.data} boardId={boardId} board={board} lists={lists} labels={labels} onClose={onClose} />
-      ) : card.isPending ? (
+      {failure ? (
+        <Modal.Body>
+          <ErrorState message={failure} />
+        </Modal.Body>
+      ) : card.data && shown ? (
+        <CardDetails
+          key={card.data.id}
+          card={card.data}
+          boardId={shown.board.id}
+          board={shown.board}
+          lists={shown.lists}
+          labels={shown.labels}
+          onClose={onClose}
+        />
+      ) : (
         <Center p="xl">
           <Loader />
         </Center>
-      ) : (
-        <Modal.Body>
-          <ErrorState message={t(errorKey(card.error))} />
-        </Modal.Body>
       )}
     </Modal>
   );
@@ -117,8 +132,8 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
   // On a private board only its members can be members of a card: the others could not see it.
   const known = useUsers();
   // Those already on the card come first, so that their names are known before the users are loaded.
-  const onBoard = union(board.members, card.members);
-  const candidates = board.visibility === 'members' ? onBoard : union(onBoard, known.data?.users ?? []);
+  const onBoard = unionUsers(board.members, card.members);
+  const candidates = board.visibility === 'members' ? onBoard : unionUsers(onBoard, known.data?.users ?? []);
 
   const onDelete = async () => {
     try {
@@ -299,11 +314,6 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
       />
     </Modal.Body>
   );
-}
-
-/** The users of both lists, each once; the first list names them. */
-function union(a: PublicUser[], b: PublicUser[]): PublicUser[] {
-  return [...a, ...b.filter((user) => !a.some((known) => known.id === user.id))];
 }
 
 type ConfirmProps = {

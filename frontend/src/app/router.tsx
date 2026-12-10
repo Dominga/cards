@@ -8,6 +8,7 @@ import { LoginPage } from '@/features/auth/LoginPage';
 import { SetupPage } from '@/features/auth/SetupPage';
 import { HomePage } from '@/features/boards/HomePage';
 import { BoardPage } from '@/features/board/BoardPage';
+import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { NotFoundPage } from '@/features/home/NotFoundPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
 
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: 'boards/:id', element: <BoardPage /> },
+          { path: 'calendar', element: <CalendarPage /> },
           { path: 'profile', element: <ProfilePage /> },
           {
             path: 'admin',

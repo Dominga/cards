@@ -67,6 +67,8 @@ export type ChecklistItem = {
 
 export type Card = {
   id: number;
+  /** The board of the card; the calendar names it so that the card can be opened from there. */
+  board_id: number;
   list_id: number;
   title: string;
   description: string;
@@ -118,6 +120,52 @@ export type BoardChanges = {
   description?: string;
   visibility?: Visibility;
   member_ids?: number[];
+};
+
+/**
+ * An event of the calendar. For an all-day event start_at and end_at are dates
+ * (YYYY-MM-DD) and end_at is its last day; otherwise both are instants in UTC.
+ */
+export type Event = {
+  id: number;
+  title: string;
+  notes: string;
+  location: string;
+  start_at: string;
+  end_at: string;
+  all_day: boolean;
+  /** #RRGGBB; empty for the default color. */
+  color: string;
+  /** How many minutes before the event its reminder rings; null when it has none. */
+  reminder_minutes: number | null;
+  visibility: Visibility;
+  members: PublicUser[];
+  created_at: string;
+  updated_at: string;
+  /** Grows with every change; a change that names an older version is refused. */
+  version: number;
+};
+
+/** The body of creating or changing an event, in the form of Event. */
+export type EventChanges = {
+  title: string;
+  notes: string;
+  location: string;
+  /** Dates for an all-day event, instants with a zone otherwise. */
+  start_at: string;
+  end_at: string;
+  all_day: boolean;
+  color: string;
+  reminder_minutes: number | null;
+  visibility: Visibility;
+  member_ids: number[];
+};
+
+/** GET /calendar: what the calendar shows over a span of days. */
+export type CalendarData = {
+  events: Event[];
+  /** The open, dated cards that run through those days. */
+  cards: Card[];
 };
 
 export type CardChanges = {

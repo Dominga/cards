@@ -31,4 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   always keeps at least one member.
 - Completing a card takes it off the board; reopening puts it back where it
   was.
-- A development server starts with a sample board.
+- Calendar: month, week and day with an agenda, and the month of a phone. An
+  event has a title, a place, a note, a color, a reminder and members of its
+  own; a tap on a day or a time slot starts one.
+- Two layers on the calendar, switched off separately: events and the open
+  cards with dates. A card is there from the day it starts to the day it is
+  due, and opens from the calendar in the window of its board.
+- A development server starts with a sample board and sample events.

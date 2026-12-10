@@ -65,7 +65,7 @@ Every setting is an environment variable:
 | `CARDS_SESSION_TTL` | `336h` | Session lifetime without activity |
 | `CARDS_ALLDAY_REMINDER` | `09:00` | Reminder time for cards that have a date but no time |
 | `CARDS_MAX_ATTACHMENT_MB` | `25` | Upload limit per file |
-| `CARDS_SEED_LANG` | `ru` | Language of the sample board in development: `ru` or `en` |
+| `CARDS_SEED_LANG` | `ru` | Language of the sample board and events in development: `ru` or `en` |
 
 ## License
 

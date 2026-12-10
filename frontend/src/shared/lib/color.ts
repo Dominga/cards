@@ -15,7 +15,23 @@ export const labelPalette = [
 ] as const;
 
 /** The same colors as a list, for the color picker. */
-export const labelSwatches: string[] = [...labelPalette];
+export const labelSwatches: (typeof labelPalette)[number][] = [...labelPalette];
+
+/** The names of the palette in the dictionaries, for the color buttons of an event. */
+export const colorNameKeys = {
+  '#2f9e44': 'event.colors.green',
+  '#66a80f': 'event.colors.lime',
+  '#f59f00': 'event.colors.yellow',
+  '#e8590c': 'event.colors.orange',
+  '#e03131': 'event.colors.red',
+  '#d6336c': 'event.colors.pink',
+  '#7048e8': 'event.colors.violet',
+  '#1971c2': 'event.colors.blue',
+  '#0c8599': 'event.colors.cyan',
+  '#099268': 'event.colors.teal',
+  '#846358': 'event.colors.brown',
+  '#868e96': 'event.colors.gray',
+} as const;
 
 /** The color of the palette that the labels of a board have least of: for a new label. */
 export function nextLabelColor(labels: { color: string }[]): string {

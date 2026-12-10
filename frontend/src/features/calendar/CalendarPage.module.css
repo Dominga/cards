@@ -1,0 +1,35 @@
+/* The roots of the views of the calendar. Both layouts are always there and a
+   style decides which one is seen; a test tells them apart by these. */
+.desktop,
+.mobile {
+  min-width: 0;
+}
+
+/* On a phone the switches take a row of their own, with the button under them. */
+.tools {
+  justify-content: flex-end;
+}
+
+@media (max-width: 48rem) {
+  .tools {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.month {
+  padding-bottom: var(--mantine-spacing-xs);
+}
+
+/* The color the cards have on the calendar, next to their name in the toolbar. */
+.cardDot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--mantine-color-gray-5);
+}

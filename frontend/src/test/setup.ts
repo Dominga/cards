@@ -45,6 +45,8 @@ if (!document.fonts) {
 }
 
 Element.prototype.scrollIntoView ??= () => {};
+// The calendar scrolls its grid to the morning; jsdom has no scrolling.
+Element.prototype.scrollTo ??= () => {};
 window.scrollTo ??= () => {};
 
 // Tests render the real dictionaries in the default locale.

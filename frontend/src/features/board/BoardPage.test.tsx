@@ -94,7 +94,7 @@ describe('board page', () => {
     // Backspace takes the last chosen member off, the way it does for everyone who has no mouse.
     await userEvent.type(await within(dialog).findByRole('combobox', { name: 'Участники' }), '{Backspace}');
 
-    expect(await screen.findByText('У приватной доски или карточки должен остаться хотя бы один участник.')).toBeInTheDocument();
+    expect(await screen.findByText('У частной доски, карточки или события должен остаться хотя бы один участник.')).toBeInTheDocument();
     expect(fetchMock.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
   });
 });

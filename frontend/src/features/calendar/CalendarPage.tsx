@@ -1,0 +1,286 @@
+import { ActionIcon, Button, Group, Stack, Switch, Text, Title } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import {
+  Schedule,
+  type MobileMonthViewRenderHeaderInput,
+  type ScheduleEventData,
+  type ScheduleLabelsOverride,
+  type ScheduleViewLevel,
+} from '@mantine/schedule';
+import { IconChevronLeft, IconChevronRight, IconPlus } from '@tabler/icons-react';
+import dayjs from 'dayjs';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
+
+import { useBoard, useCard } from '@/shared/api/boardQueries';
+import { errorKey } from '@/shared/api/errors';
+import { useCalendar } from '@/shared/api/eventQueries';
+import { CardModal } from '@/features/card/CardModal';
+import { ErrorState } from '@/shared/components/ErrorState';
+import { calendarEntries, calendarRange, cardOf, eventOf, isAllDay, type CalendarLayers, type CalendarView } from '@/shared/lib/calendar';
+import { readStoredLayers, storeLayers } from '@/shared/lib/storage';
+
+import { EventModal, type EventTarget } from './EventModal';
+import classes from './CalendarPage.module.css';
+
+const VIEWS: CalendarView[] = ['month', 'week', 'day'];
+
+/**
+ * A day as the calendar names it. It says "YYYY-MM-DD 00:00:00" where one
+ * would expect a date; the clock is not part of a day.
+ */
+function justDay(day: string): string {
+  return day.slice(0, 10);
+}
+
+/** A day of the address (YYYY-MM-DD), or today. */
+function dayParam(value: string | null): string {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).isValid() ? value : dayjs().format('YYYY-MM-DD');
+}
+
+function viewParam(value: string | null): CalendarView {
+  return (VIEWS as string[]).includes(value ?? '') ? (value as CalendarView) : 'month';
+}
+
+/** Where the week and the day open: around now when today is in sight, and in the morning otherwise. */
+function startScroll(date: string, view: CalendarView): string {
+  const now = dayjs();
+  const inSight = view === 'day' ? now.isSame(date, 'day') : Math.abs(now.diff(date, 'day')) < 7;
+  const hour = Math.max(8, inSight ? now.subtract(3, 'hour').hour() : 8);
+  return `${String(hour).padStart(2, '0')}:00:00`;
+}
+
+/** The week and the day scroll inside themselves; this keeps them on the screen, under the toolbar. */
+const GRID_HEIGHT = 'calc(100dvh - 17rem)';
+
+/** The calendar offers a year as well; the address only knows the three views of the app. */
+function toView(level: ScheduleViewLevel): CalendarView {
+  return level === 'day' || level === 'week' ? level : 'month';
+}
+
+/** The address of the calendar with some of its parts replaced; null takes a part away. */
+function withValues(current: URLSearchParams, values: Record<string, string | null>): URLSearchParams {
+  const next = new URLSearchParams(current);
+  for (const [key, value] of Object.entries(values)) {
+    if (value === null) next.delete(key);
+    else next.set(key, value);
+  }
+  return next;
+}
+
+/** The view and the day it shows are in the address; a window opened from it is a step in the history, so the back button of a phone closes it. */
+export function CalendarPage() {
+  const { t, i18n } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const today = dayjs().format('YYYY-MM-DD');
+  const date = dayParam(searchParams.get('date'));
+  const view = viewParam(searchParams.get('view'));
+  const [layers, setLayers] = useState<CalendarLayers>(readStoredLayers);
+  const range = useMemo(() => calendarRange(view, date), [view, date]);
+  // Chosen once for the days shown, so that the grid does not jump while it is looked at.
+  const scrollTo = useMemo(() => startScroll(date, view), [view, date]);
+  const calendar = useCalendar(range);
+  const entries = useMemo(() => calendarEntries(calendar.data, layers), [calendar.data, layers]);
+  // The day chosen on the calendar of a phone: the list under the month shows it, and a new event starts on it.
+  const [chosen, setChosen] = useState(today);
+
+  /** Shows another month, week or day without adding a step to the history. */
+  const show = (next: { date?: string; view?: CalendarView }) => {
+    const day = next.date ? dayParam(justDay(next.date)) : date;
+    // In the current month the list of a phone starts at today; in another one at its first day.
+    setChosen(day.slice(0, 7) === today.slice(0, 7) ? today : day);
+    setSearchParams((current) => withValues(current, { date: day, view: next.view ?? view }), { replace: true });
+  };
+
+  const open = (values: Record<string, string | null>) => setSearchParams((current) => withValues(current, values));
+  const closeWindows = () => setSearchParams((current) => withValues(current, { event: null, new: null, time: null, card: null }), { replace: true });
+
+  const eventId = Number(searchParams.get('event')) || null;
+  const cardId = Number(searchParams.get('card')) || null;
+  const newDay = searchParams.get('new');
+  const eventTarget: EventTarget | null = eventId
+    ? { kind: 'event', id: eventId }
+    : newDay && dayjs(newDay).isValid()
+      ? { kind: 'new', date: newDay, time: searchParams.get('time') ?? undefined }
+      : null;
+
+  const openEntry = (entry: ScheduleEventData) => {
+    const event = eventOf(entry);
+    const card = cardOf(entry);
+    if (event) open({ new: null, time: null, card: null, event: String(event.id) });
+    else if (card) open({ event: null, new: null, time: null, card: String(card.id) });
+  };
+
+  /** Opens the window of a new event: whole day, or an hour from the time given. */
+  const startEvent = (values: { date: string; time?: string }) =>
+    open({ event: null, card: null, new: values.date, time: values.time ?? null });
+
+  // From a phone the calendar always shows a month; otherwise the week and the day have times to start from.
+  const narrow = useMediaQuery('(max-width: 48rem)');
+  const addEvent = () => {
+    if (view === 'month' || narrow) {
+      startEvent({ date: chosen });
+      return;
+    }
+    // Today it starts at the next full hour, another day in the morning.
+    const start = date === today ? dayjs().add(1, 'hour').startOf('hour') : dayjs(`${date} 09:00`);
+    startEvent({ date: start.format('YYYY-MM-DD'), time: start.format('HH:mm') });
+  };
+
+  const setLayer = (layer: keyof CalendarLayers, on: boolean) => {
+    const next = { ...layers, [layer]: on };
+    setLayers(next);
+    storeLayers(next);
+  };
+
+  const labels = useMemo<ScheduleLabelsOverride>(
+    () => ({
+      day: t('calendar.views.day'),
+      week: t('calendar.views.week'),
+      month: t('calendar.views.month'),
+      year: t('calendar.views.year'),
+      switchToDayView: t('calendar.switchView.day'),
+      switchToWeekView: t('calendar.switchView.week'),
+      switchToMonthView: t('calendar.switchView.month'),
+      switchToYearView: t('calendar.switchView.year'),
+      allDay: t('calendar.allDay'),
+      today: t('calendar.today'),
+      previous: t('calendar.previous'),
+      next: t('calendar.next'),
+      selectMonth: t('calendar.selectMonth'),
+      selectYear: t('calendar.selectYear'),
+      viewSelectLabel: t('calendar.viewSelect'),
+      noEvents: t('calendar.noEvents'),
+      moreLabel: (count) => t('calendar.more', { count }),
+      agenda: t('calendar.agenda'),
+      timeSlot: t('calendar.timeSlot'),
+    }),
+    [t],
+  );
+
+  // On the grid an event with a time is named with the time first; the lists add it themselves.
+  const renderEventBody = (entry: ScheduleEventData) =>
+    isAllDay(entry) ? entry.title : `${dayjs(entry.start).format('HH:mm')} ${entry.title}`;
+
+  // The calendar of a phone has no way from one month to the next of its own.
+  const renderMobileHeader = ({ date: shown }: MobileMonthViewRenderHeaderInput) => (
+    <Group className={classes.month} justify="center" gap="xs">
+      <ActionIcon
+        variant="subtle"
+        size="lg"
+        aria-label={t('calendar.prevMonth')}
+        onClick={() => show({ date: dayjs(shown).subtract(1, 'month').format('YYYY-MM-DD') })}
+      >
+        <IconChevronLeft />
+      </ActionIcon>
+      <Text fw={600}>{dayjs(shown).locale(i18n.language).format('MMMM YYYY')}</Text>
+      <ActionIcon
+        variant="subtle"
+        size="lg"
+        aria-label={t('calendar.nextMonth')}
+        onClick={() => show({ date: dayjs(shown).add(1, 'month').format('YYYY-MM-DD') })}
+      >
+        <IconChevronRight />
+      </ActionIcon>
+    </Group>
+  );
+
+  return (
+    <Stack gap="sm">
+      <Group justify="space-between" align="flex-start" gap="xs">
+        {/* On a phone the name of the page would only take a row of its own. */}
+        <Title order={2} visibleFrom="sm">
+          {t('calendar.title')}
+        </Title>
+        <Group className={classes.tools} align="center" gap="md">
+          <Switch size="sm" label={t('calendar.layers.events')} checked={layers.events} onChange={(event) => setLayer('events', event.currentTarget.checked)} />
+          {/* The dot is the color the cards have on the calendar. */}
+          <Switch
+            size="sm"
+            label={
+              <>
+                <span className={classes.cardDot} /> {t('calendar.layers.cards')}
+              </>
+            }
+            checked={layers.cards}
+            onChange={(event) => setLayer('cards', event.currentTarget.checked)}
+          />
+          <Button leftSection={<IconPlus stroke={1.8} size={18} />} onClick={addEvent}>
+            {t('calendar.addEvent')}
+          </Button>
+        </Group>
+      </Group>
+
+      {calendar.isError && <ErrorState message={t(errorKey(calendar.error))} onRetry={() => void calendar.refetch()} />}
+
+      <Schedule
+        layout="responsive"
+        date={date}
+        onDateChange={(day) => show({ date: day })}
+        view={view}
+        onViewChange={(next) => show({ view: toView(next) })}
+        events={entries}
+        locale={i18n.language}
+        labels={labels}
+        withAgenda
+        onEventClick={openEntry}
+        // A tap on a day or a time slot starts an event there. The month has no
+        // time slots and the week has no days to tap: a view would only warn
+        // about the handlers of the other.
+        onDayClick={view === 'month' ? (day) => startEvent({ date: justDay(day) }) : undefined}
+        onAllDaySlotClick={view === 'month' ? undefined : (day) => startEvent({ date: justDay(day) })}
+        onTimeSlotClick={
+          view === 'month'
+            ? undefined
+            : ({ slotStart }) => startEvent({ date: justDay(slotStart), time: slotStart.slice(11, 16) })
+        }
+        renderEventBody={renderEventBody}
+        monthViewProps={{ firstDayOfWeek: 1, maxEventsPerDay: 3, viewSelectProps: { views: VIEWS }, classNames: { monthView: classes.desktop } }}
+        weekViewProps={{
+          firstDayOfWeek: 1,
+          withWeekNumber: false,
+          startScrollTime: scrollTo,
+          scrollAreaProps: { mah: GRID_HEIGHT },
+          viewSelectProps: { views: VIEWS },
+          classNames: { weekView: classes.desktop, weekViewAllDaySlotsLabel: classes.nowrap },
+        }}
+        dayViewProps={{
+          startScrollTime: scrollTo,
+          scrollAreaProps: { mah: GRID_HEIGHT },
+          viewSelectProps: { views: VIEWS },
+          classNames: { dayView: classes.desktop, dayViewSlotLabel: classes.nowrap },
+        }}
+        mobileMonthViewProps={{
+          firstDayOfWeek: 1,
+          selectedDate: chosen,
+          onSelectedDateChange: (day) => setChosen(day ? justDay(day) : today),
+          renderHeader: renderMobileHeader,
+          classNames: { mobileMonthView: classes.mobile },
+        }}
+      />
+
+      <EventModal target={eventTarget} onClose={closeWindows} />
+      <CalendarCard cardId={cardId} onClose={closeWindows} />
+    </Stack>
+  );
+}
+
+type CardProps = {
+  cardId: number | null;
+  onClose: () => void;
+};
+
+/** A card opened from the calendar. Its window needs the board of the card, so that is loaded first. */
+function CalendarCard({ cardId, onClose }: CardProps) {
+  const { t } = useTranslation();
+  const card = useCard(cardId);
+  // The board stays asked for while the window closes and the card is gone from the address.
+  const [boardId, setBoardId] = useState(0);
+  if (card.data && card.data.board_id !== boardId) setBoardId(card.data.board_id);
+  const board = useBoard(boardId, { enabled: boardId !== 0 });
+  const failure = card.isError ? card.error : card.data && board.isError ? board.error : null;
+
+  return <CardModal cardId={cardId} home={board.data ?? null} problem={failure ? t(errorKey(failure)) : undefined} onClose={onClose} />;
+}

@@ -92,14 +92,7 @@ export function BoardPage() {
         </DragDropContext>
       </div>
 
-      <CardModal
-        boardId={boardId}
-        cardId={openCardId}
-        board={board.data.board}
-        lists={lists}
-        labels={labels}
-        onClose={closeCard}
-      />
+      <CardModal cardId={openCardId} home={board.data} onClose={closeCard} />
     </BoardContext.Provider>
   );
 }

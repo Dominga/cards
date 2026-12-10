@@ -15,12 +15,13 @@ export function useBoards() {
   });
 }
 
-export function useBoard(id: number) {
+export function useBoard(id: number, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['board', id],
     queryFn: () => get<BoardDetail>(`/boards/${id}`),
     staleTime: 10_000,
     refetchInterval: POLL,
+    enabled,
   });
 }
 
@@ -40,6 +41,8 @@ function changeBoard(client: QueryClient, id: number, change: (board: BoardDetai
 /** Brings the board page in line with the server again. */
 function refreshBoard(client: QueryClient, boardId: number) {
   client.invalidateQueries({ queryKey: ['board', boardId] });
+  // The dated cards of the board are on the calendar too.
+  client.invalidateQueries({ queryKey: ['calendar'] });
 }
 
 /** Brings the board page and the open card in line with the server again. */

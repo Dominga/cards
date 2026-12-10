@@ -90,6 +90,10 @@ npm run build
   DAV write with 500: iOS would show the edit as saved.
 - Card due times travel as floating local time in VTODO; UTC makes iOS label
   them "(GMT)". Events use UTC instants, all-day items use `VALUE=DATE`.
+- Calendar: `GET /api/v1/calendar` answers what a span of days holds. An
+  all-day event stores dates and its last day; an event with a time stores UTC
+  instants. A card is on the calendar for every day from its start to its due
+  day, or on the one it has.
 - ETag is the hash of the resource body, `getctag` is the global change
   counter; both must change whenever the content changes.
 
@@ -122,6 +126,7 @@ npm run build
   that send mutations take the session from `/meta`, as a page load does.
   jsdom runs no transitions: an opened Mantine dropdown stays hidden to role
   queries (look it up with `hidden: true`) and a `Select` is driven by keys.
+  A field of time has no role there: look it up by its label.
   `src/test/api.ts` stands in for the server (`stubApi`) and
   `src/test/boards.ts` holds a board to render.
 - Drag and drop (`@hello-pangea/dnd`): the page shows a move at once and tells
@@ -131,6 +136,17 @@ npm run build
   does not start a drag from a `button` or another interactive element, so a
   handle is a plain element or a link: Space drags it by keyboard, Enter or a
   click does what it says.
+- Calendar (`@mantine/schedule`): the view and its day live in the address
+  (`?view=week&date=YYYY-MM-DD`); a window opened from it is a step in the
+  history, so the back button of a phone closes it. The library reports a day
+  as `YYYY-MM-DD 00:00:00`: keep the first ten characters. Its views spread
+  what they do not know onto their root and warn, so a handler goes only to the
+  views that have the part and is `undefined` for the others. Both layouts are
+  always mounted and a container query picks one; a test looks inside the
+  `.desktop` or `.mobile` root (module class names are not scoped under vitest).
+- An event is saved as a whole from its window. A `stale` answer keeps what was
+  typed and asks for the event again, so that the next save is based on the new
+  version.
 - Mantine ships its own strings untranslated: a modal or a drawer gets a named
   `closeButtonProps`, a password field a named `visibilityToggleButtonProps`.
   The remove button of a chosen pill is hidden from assistive technology by

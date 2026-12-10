@@ -10,6 +10,7 @@ export const label: Label = { id: 1, name: 'Деньги', color: '#2f9e44' };
 export function card(id: number, list_id: number): Card {
   return {
     id,
+    board_id: 1,
     list_id,
     title: `Карточка ${id}`,
     description: '',

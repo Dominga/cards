@@ -10,6 +10,7 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
+  IconCalendar,
   IconChevronDown,
   IconLayoutBoard,
   IconLogout,
@@ -53,6 +54,7 @@ export function AppShell() {
       <MantineAppShell.Navbar className="safe-x">
         <MantineAppShell.Section grow p="sm">
           <NavItem to="/" icon={<IconLayoutBoard stroke={1.6} />} label={t('nav.boards')} onClick={close} />
+          <NavItem to="/calendar" icon={<IconCalendar stroke={1.6} />} label={t('nav.calendar')} onClick={close} />
           <NavItem to="/profile" icon={<IconUser stroke={1.6} />} label={t('nav.profile')} onClick={close} />
           {user?.is_admin && (
             <NavItem to="/admin/users" icon={<IconUsers stroke={1.6} />} label={t('nav.users')} onClick={close} />
