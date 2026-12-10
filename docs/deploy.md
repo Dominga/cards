@@ -1,0 +1,169 @@
+# Установка и обновление
+
+Рассчитано на Debian 13 без Docker: nginx завершает TLS и раздаёт приложение,
+сервер работает службой systemd. Нужны домен с записью A (или AAAA) на адрес
+хоста и доступ с правами root или sudo.
+
+На своей машине: Git, Go 1.27+, Node.js 22.12+, rsync — и репозиторий.
+
+## 1. Сервер
+
+```bash
+apt update && apt install -y nginx rsync curl
+```
+
+Каталог `infra/prod` нужен на сервере: скопируйте его (`scp -r infra/prod
+root@cards.example.com:/root/`) или склонируйте репозиторий туда.
+
+## 2. Первый запуск install.sh
+
+```bash
+sudo infra/prod/install.sh --domain cards.example.com
+```
+
+Скрипт создаёт системного аккаунта `cards`, каталоги, юнит systemd
+`cards.service` с файлом окружения `/opt/cards/cards.env` (адрес в нём уже
+прописан) и сайт nginx. Повторный запуск приводит хост к тому же состоянию и не
+трогает файл окружения и данные.
+
+Файл окружения читает не только служба: команды сервера, запущенные руками,
+берут из него то, чего нет в их окружении, и находят базу там, где её держит
+служба. Запускайте их от имени сервера: `sudo -u cards /opt/cards/cards …`.
+
+Сайту нужен сертификат, поэтому в первый раз он только записывается, а скрипт
+печатает, что делать дальше.
+
+## 3. Сертификат
+
+Пусть certbot на минуту займёт 80-й порт:
+
+```bash
+apt install -y certbot
+systemctl stop nginx
+certbot certonly --standalone -d cards.example.com
+systemctl start nginx
+```
+
+Чтобы nginx подхватывал обновлённый сертификат, добавьте команду в хук
+продления — файл `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh` с
+`systemctl reload nginx` и правом на выполнение.
+
+## 4. Снова install.sh
+
+```bash
+sudo infra/prod/install.sh --domain cards.example.com
+```
+
+Теперь сайт включается, nginx проверяет конфигурацию и перезагружается.
+
+## 5. Приложение — со своей машины
+
+```bash
+./deploy.sh root@cards.example.com        # или пользователь с правом sudo
+```
+
+Скрипт собирает бэкенд под архитектуру сервера и фронтенд, копирует их,
+заменяет файлы за один шаг, перезапускает службу и ждёт полминуты ответа
+`/health`. Если сервер не отвечает, печатает последние строки его журнала.
+
+`./deploy.sh --dry-run` показывает шаги сервера, ничего не делая.
+
+## 6. Первый администратор
+
+Откройте `https://cards.example.com`: приложение предложит создать первого
+администратора по одноразовому токену. Токен — в журнале службы:
+
+```bash
+journalctl -u cards | grep -i token
+```
+
+## 7. Проверка CalDAV
+
+Со своей машины, с тем же логином и паролем:
+
+```bash
+cd backend
+go run ./cmd/cards caldav-check -url https://cards.example.com -name NAME -password-stdin
+```
+
+Команда повторяет запросы Календаря и Напоминаний iPhone и печатает ответ на
+каждый. Дальше — подключить телефон по инструкции в профиле и проверить на нём.
+
+## Что где лежит
+
+| Путь | Что там |
+|---|---|
+| `/opt/cards/cards` | бинарник сервера |
+| `/opt/cards/cards.env` | окружение службы и команд сервера; правится руками, install.sh не трогает |
+| `/opt/cards/data/cards.db` | база (SQLite, WAL) |
+| `/opt/cards/data/files/` | загруженные файлы |
+| `/opt/cards/data/backup/` | ежедневные копии базы |
+| `/var/www/cards` | собранное приложение |
+| `/etc/nginx/sites-available/cards` | сайт nginx |
+| `/var/log/nginx/cards.*.log` | журнал nginx |
+
+Служба может писать только в каталог данных; остальная файловая система для
+неё read-only.
+
+## Обновление
+
+```bash
+git pull
+./deploy.sh root@cards.example.com
+```
+
+Миграции базы применяются при старте новой версии. Схема назад не
+совместима: вернуться к старой версии можно только вместе с копией базы,
+сделанной до обновления.
+
+## Копии базы
+
+Пока сервер работает, раз в сутки он копирует базу в `/opt/cards/data/backup/`
+и хранит последние 14 (`CARDS_BACKUP_KEEP`; `0` выключает). Копию можно
+сделать и руками на сервере, не останавливая службу:
+
+```bash
+sudo -u cards /opt/cards/cards backup   # службу останавливать не нужно
+```
+
+Копия делается самой базой за один момент и читается обратно, прежде чем
+считаться готовой.
+
+**Вложения в копию базы не входят.** Чтобы не потерять файлы, забирайте каталог
+`data/files/` тем же rsync'ом, что и копии, — например, на свой компьютер:
+
+```bash
+rsync -a root@cards.example.com:/opt/cards/data/backup/ cards-backup/
+rsync -a root@cards.example.com:/opt/cards/data/files/ cards-files/
+```
+
+Восстановление из копии:
+
+```bash
+systemctl stop cards
+cd /opt/cards/data
+mv cards.db cards.db.broken && rm -f cards.db-wal cards.db-shm
+cp backup/cards-20260101-030000.db cards.db
+chown cards:cards cards.db
+systemctl start cards
+```
+
+## Диагностика
+
+```bash
+systemctl status cards              # состояние службы
+journalctl -u cards -f              # журнал сервера
+nginx -t && systemctl reload nginx  # после правки сайта nginx
+tail /var/log/nginx/cards.error.log
+curl http://127.0.0.1:8620/health   # на сервере: отвечает ли сервер
+```
+
+Если приложение открылось, а учётная запись CalDAV на телефоне не подключается —
+почти всегда DAV-запрос с корня сайта не дошёл до сервера: проверьте, что сайт
+nginx тот, что в `infra/prod/nginx-cards.conf`, и запустите `caldav-check`.
+
+## Ограничения
+
+Один хост, одна семья. Горизонтального масштабирования, репликации и
+отказоустойчивости нет: копия базы и файлы на другом носителе — вся защита от
+потери.
