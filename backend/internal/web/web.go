@@ -80,6 +80,28 @@ func Recover(log *slog.Logger, next http.Handler) http.Handler {
 	})
 }
 
+// Reads tells whether a request asks to see something. PROPFIND and REPORT are
+// the methods a calendar client reads with.
+func Reads(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions, "PROPFIND", "REPORT":
+		return true
+	}
+	return false
+}
+
+// Unavailable answers a request the server could not carry out. A client that
+// could not read tries again later on its own. A change is refused instead of
+// failed: a calendar application takes an answer of the 5xx class to a write
+// as a sign that the change went through, and shows it as saved.
+func Unavailable(w http.ResponseWriter, r *http.Request) {
+	if Reads(r) {
+		http.Error(w, "The server cannot answer right now.", http.StatusServiceUnavailable)
+		return
+	}
+	http.Error(w, "The change was not saved.", http.StatusForbidden)
+}
+
 // ErrorBody is the error document of the JSON API.
 type ErrorBody struct {
 	Error   string `json:"error"`
