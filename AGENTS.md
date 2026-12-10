@@ -162,6 +162,9 @@ npm run build
   reads the file for the service; a command run by hand (`cards backup`,
   `cards passwd`) reads it for what its environment does not carry, and so
   finds the data directory of the service.
+- The daily copies of the database are made by `internal/backup` with
+  `VACUUM INTO` from a read-only connection and are read back before they
+  count; the files attached to cards are not part of them.
 - Schema changes are new numbered SQL files in `backend/migrations/`; they are
   embedded and applied at startup. Never edit a migration that was released,
   and mind local databases created from the files already on disk.

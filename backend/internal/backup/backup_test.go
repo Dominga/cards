@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -127,6 +128,30 @@ func TestRunKeepsTheLastCopies(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Errorf("%s is gone: %v", name, err)
 		}
+	}
+}
+
+func TestCopiesOfOneSecondGoInTheOrderTheyWereMade(t *testing.T) {
+	dir := t.TempDir()
+	touch(t, dir,
+		"cards-20260101-030000.db",
+		"cards-20260101-030000-2.db",
+		"cards-20260101-030000-10.db",
+		"cards-20260102-030000.db",
+	)
+	// Only the copy of the second day stays; the three of the day before go,
+	// the one made first of them first.
+	want := []string{
+		"cards-20260101-030000.db",
+		"cards-20260101-030000-2.db",
+		"cards-20260101-030000-10.db",
+	}
+	removed, err := Prune(dir, 1)
+	if err != nil || !slices.Equal(removed, want) {
+		t.Errorf("removed %v (%v), want %v", removed, err, want)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cards-20260102-030000.db")); err != nil {
+		t.Errorf("the copy of the second day is gone: %v", err)
 	}
 }
 

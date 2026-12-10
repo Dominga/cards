@@ -11,7 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
+	"strings"
 	"time"
 
 	// The pure Go driver keeps the binary free of cgo.
@@ -20,7 +21,7 @@ import (
 
 // Name is a backup file: the moment, in UTC, when it was made. A second copy
 // made in the same second carries a number after it.
-var Name = regexp.MustCompile(`^cards-(\d{8})-(\d{6})(?:-\d+)?\.db$`)
+var Name = regexp.MustCompile(`^cards-(\d{8})-(\d{6})(-\d+)?\.db$`)
 
 // stamp is the moment in the name of a backup.
 const stamp = "20060102-150405"
@@ -136,11 +137,13 @@ func Prune(dir string, keep int) ([]string, error) {
 		return nil, err
 	}
 	var removed []string
-	for _, name := range copies[keep:] {
-		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+	// The oldest go first: should one of them refuse to go, the copies that are
+	// newer than it are still there.
+	for i := len(copies) - 1; i >= keep; i-- {
+		if err := os.Remove(filepath.Join(dir, copies[i])); err != nil {
 			return removed, err
 		}
-		removed = append(removed, name)
+		removed = append(removed, copies[i])
 	}
 	return removed, nil
 }
@@ -160,10 +163,25 @@ func copies(dir string) ([]string, error) {
 			names = append(names, e.Name())
 		}
 	}
-	// The name starts with the moment of the copy, so the order of the names is
-	// the order of time.
-	sort.Sort(sort.Reverse(sort.StringSlice(names)))
+	// The name starts with the moment of the copy, and the copies of one second
+	// carry a number after it.
+	slices.SortFunc(names, func(a, b string) int { return strings.Compare(order(b), order(a)) })
 	return names, nil
+}
+
+// order is what puts the names of copies in the order of time: the moment of
+// the copy, then the number of a copy made in the same second as another.
+func order(name string) string {
+	parts := Name.FindStringSubmatch(name)
+	n := "1"
+	if parts[3] != "" {
+		n = strings.TrimPrefix(parts[3], "-")
+	}
+	// Zeroes in front keep 10 after 9.
+	for len(n) < 6 {
+		n = "0" + n
+	}
+	return parts[1] + "-" + parts[2] + "-" + n
 }
 
 // Latest is the moment of the newest copy in dir, false when there is none.
