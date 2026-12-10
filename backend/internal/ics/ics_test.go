@@ -18,6 +18,13 @@ const (
 	base    = "https://cards.example.com"
 )
 
+// How objects are written for an account without a zone: its days ring at
+// nine, with a link when the server knows its address.
+var (
+	plain  = Style{Morning: "09:00"}
+	linked = Style{Morning: "09:00", Base: base}
+)
+
 // lines splits an object into the lines a client reads, after unfolding them.
 // Every line must end the way the standard asks, with CRLF and nothing else.
 func lines(t *testing.T, data []byte) []string {
@@ -63,7 +70,7 @@ func TestEventLastsWholeDays(t *testing.T) {
 	o := Event(&store.Event{
 		ID: 7, Title: "Отпуск", Notes: "Взять купальник", StartAt: "2026-12-24", EndAt: "2026-12-30",
 		AllDay: true, ReminderMinutes: &minutes, CreatedAt: created,
-	}, "09:00", base)
+	}, linked)
 	has(t, o.Data,
 		"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Cards//Cards//EN", "CALSCALE:GREGORIAN",
 		"BEGIN:VEVENT", "UID:event-7@cards", "DTSTAMP:20261201T080000Z", "SUMMARY:Отпуск", "DESCRIPTION:Взять купальник",
@@ -88,11 +95,11 @@ func TestEventWithATime(t *testing.T) {
 	o := Event(&store.Event{
 		ID: 2, Title: "Кино всей семьёй", Location: "Кинотеатр в торговом центре",
 		StartAt: "2026-12-12T16:00:00Z", EndAt: "2026-12-12T18:00:00Z", AllDay: false, ReminderMinutes: &minutes, CreatedAt: created,
-	}, "09:00", "")
+	}, plain)
 	has(t, o.Data, "DTSTART:20261212T160000Z", "DTEND:20261212T180000Z", "TRIGGER:-PT60M", "LOCATION:Кинотеатр в торговом центре")
 	// Without a reminder there is no alarm, and without a public address no link.
 	hasNot(t, o.Data, "URL:")
-	hasNot(t, Event(&store.Event{ID: 2, Title: "x", StartAt: "2026-12-12T16:00:00Z", EndAt: "2026-12-12T17:00:00Z", CreatedAt: created}, "09:00", "").Data, "BEGIN:VALARM")
+	hasNot(t, Event(&store.Event{ID: 2, Title: "x", StartAt: "2026-12-12T16:00:00Z", EndAt: "2026-12-12T17:00:00Z", CreatedAt: created}, plain).Data, "BEGIN:VALARM")
 	if o.Start.UTC() != time.Date(2026, 12, 12, 16, 0, 0, 0, time.UTC) {
 		t.Errorf("the event starts at %s", o.Start)
 	}
@@ -100,7 +107,7 @@ func TestEventWithATime(t *testing.T) {
 
 func TestTextIsEscapedAndFolded(t *testing.T) {
 	title := "Полить цветы; проверить фильтр, и ещё " + strings.Repeat("очень длинный текст ", 8) + "\r\nи новая строка"
-	o := Event(&store.Event{ID: 3, Title: title, StartAt: "2026-12-10", EndAt: "2026-12-10", AllDay: true, CreatedAt: created}, "09:00", "")
+	o := Event(&store.Event{ID: 3, Title: title, StartAt: "2026-12-10", EndAt: "2026-12-10", AllDay: true, CreatedAt: created}, plain)
 
 	folded := strings.Split(strings.TrimSuffix(string(o.Data), "\r\n"), "\r\n")
 	continued := false
@@ -133,19 +140,19 @@ func TestTextIsEscapedAndFolded(t *testing.T) {
 
 func TestCardEvent(t *testing.T) {
 	// Whole days, from the day it starts to the day it is due.
-	o := CardEvent(&store.Card{ID: 4, BoardID: 1, Title: "Полить цветы", StartDate: "2026-12-10", DueDate: "2026-12-12"}, "09:00", "")
+	o := CardEvent(&store.Card{ID: 4, BoardID: 1, Title: "Полить цветы", StartDate: "2026-12-10", DueDate: "2026-12-12"}, plain)
 	has(t, o.Data, "UID:card-4@cards", "DTSTART;VALUE=DATE:20261210", "DTEND;VALUE=DATE:20261213")
 	// One day, the next one excluded.
-	o = CardEvent(&store.Card{ID: 4, Title: "x", DueDate: "2026-12-12"}, "09:00", "")
+	o = CardEvent(&store.Card{ID: 4, Title: "x", DueDate: "2026-12-12"}, plain)
 	has(t, o.Data, "DTSTART;VALUE=DATE:20261212", "DTEND;VALUE=DATE:20261213")
 	// A card due at a time is on the calendar for an hour from it.
-	o = CardEvent(&store.Card{ID: 5, BoardID: 1, Title: "Оплатить", DueDate: "2026-12-12", DueTime: "18:00"}, "09:00", base)
+	o = CardEvent(&store.Card{ID: 5, BoardID: 1, Title: "Оплатить", DueDate: "2026-12-12", DueTime: "18:00"}, linked)
 	has(t, o.Data, "DTSTART:20261212T180000", "DTEND:20261212T190000", "URL:https://cards.example.com/boards/1?card=5")
 	// From a time to a time.
-	o = CardEvent(&store.Card{ID: 6, BoardID: 1, Title: "x", StartDate: "2026-12-10", StartTime: "09:00", DueDate: "2026-12-12", DueTime: "10:30"}, "09:00", "")
+	o = CardEvent(&store.Card{ID: 6, BoardID: 1, Title: "x", StartDate: "2026-12-10", StartTime: "09:00", DueDate: "2026-12-12", DueTime: "10:30"}, plain)
 	has(t, o.Data, "DTSTART:20261210T090000", "DTEND:20261212T103000")
 	// The labels of the card are its categories.
-	o = CardEvent(&store.Card{ID: 6, BoardID: 1, Title: "x", DueDate: "2026-12-12", Labels: []store.Label{{Name: "Дом"}, {Name: "Срочно, деньги"}}}, "09:00", "")
+	o = CardEvent(&store.Card{ID: 6, BoardID: 1, Title: "x", DueDate: "2026-12-12", Labels: []store.Label{{Name: "Дом"}, {Name: "Срочно, деньги"}}}, plain)
 	has(t, o.Data, "CATEGORIES:Дом,Срочно\\, деньги")
 }
 
@@ -153,19 +160,19 @@ func TestCardTask(t *testing.T) {
 	card := &store.Card{ID: 8, BoardID: 1, Title: "Оплатить коммунальные счета", DueDate: "2026-12-12", CreatedAt: created}
 
 	// A task due on a day rings in the morning of that day.
-	o := CardTask(card, "09:00", "")
+	o := CardTask(card, plain)
 	has(t, o.Data, "BEGIN:VTODO", "UID:card-8@cards", "SUMMARY:Оплатить коммунальные счета", "DUE;VALUE=DATE:20261212",
 		"STATUS:NEEDS-ACTION", "PERCENT-COMPLETE:0", "BEGIN:VALARM", "TRIGGER;VALUE=DATE-TIME:20261212T090000", "END:VTODO")
 	// The morning is a setting of the server.
-	o = CardTask(card, "10:30", "")
+	o = CardTask(card, Style{Morning: "10:30"})
 	has(t, o.Data, "TRIGGER;VALUE=DATE-TIME:20261212T103000")
 
 	// A task due at a time rings at that time. The time is a local one, with no zone.
-	o = CardTask(&store.Card{ID: 9, BoardID: 1, Title: "Записаться к стоматологу", DueDate: "2026-12-17", DueTime: "10:30", CreatedAt: created}, "09:00", "")
+	o = CardTask(&store.Card{ID: 9, BoardID: 1, Title: "Записаться к стоматологу", DueDate: "2026-12-17", DueTime: "10:30", CreatedAt: created}, plain)
 	has(t, o.Data, "DUE:20261217T103000", "TRIGGER;VALUE=DATE-TIME:20261217T103000")
 
 	// A completed task says so and rings no more.
-	o = CardTask(&store.Card{ID: 10, BoardID: 1, Title: "Вернуть книги", DueDate: "2026-12-08", DoneAt: "2026-12-10T07:30:00Z", CreatedAt: created}, "09:00", "")
+	o = CardTask(&store.Card{ID: 10, BoardID: 1, Title: "Вернуть книги", DueDate: "2026-12-08", DoneAt: "2026-12-10T07:30:00Z", CreatedAt: created}, plain)
 	has(t, o.Data, "STATUS:COMPLETED", "PERCENT-COMPLETE:100", "COMPLETED:20261210T073000Z")
 	hasNot(t, o.Data, "BEGIN:VALARM")
 	if o.Kind != KindTask {
@@ -175,9 +182,9 @@ func TestCardTask(t *testing.T) {
 
 func TestETagIsTheHashOfTheBody(t *testing.T) {
 	card := &store.Card{ID: 8, BoardID: 1, Title: "Оплатить коммунальные счета", DueDate: "2026-12-12", CreatedAt: created}
-	first := CardTask(card, "09:00", "")
-	again := CardTask(card, "09:00", "")
-	other := CardTask(&store.Card{ID: 8, BoardID: 1, Title: "Оплатить все счета", DueDate: "2026-12-12", CreatedAt: created}, "09:00", "")
+	first := CardTask(card, plain)
+	again := CardTask(card, plain)
+	other := CardTask(&store.Card{ID: 8, BoardID: 1, Title: "Оплатить все счета", DueDate: "2026-12-12", CreatedAt: created}, plain)
 	if first.ETag() != again.ETag() || first.ETag() == other.ETag() {
 		t.Errorf("the same data gives %q and %q, other data gives %q", first.ETag(), again.ETag(), other.ETag())
 	}
@@ -233,7 +240,7 @@ func TestReadTaskRefusesWhatIsNotOne(t *testing.T) {
 		t.Error("something that is not a calendar reads as a task")
 	}
 	// A task written here reads back with the same state.
-	done := CardTask(&store.Card{ID: 8, BoardID: 1, Title: "x", DueDate: "2026-12-12", DoneAt: created, CreatedAt: created}, "09:00", "")
+	done := CardTask(&store.Card{ID: 8, BoardID: 1, Title: "x", DueDate: "2026-12-12", DoneAt: created, CreatedAt: created}, plain)
 	task, err := ReadTask(done.Data)
 	if err != nil || !task.Done || task.UID != "card-8@cards" {
 		t.Errorf("a task written here reads back as %+v, %v", task, err)
@@ -261,7 +268,7 @@ func TestSplitUID(t *testing.T) {
 }
 
 func TestObjectsInATimeRange(t *testing.T) {
-	trip := Event(&store.Event{ID: 7, Title: "Отпуск", StartAt: "2026-12-24", EndAt: "2026-12-30", AllDay: true, CreatedAt: created}, "09:00", "")
+	trip := Event(&store.Event{ID: 7, Title: "Отпуск", StartAt: "2026-12-24", EndAt: "2026-12-30", AllDay: true, CreatedAt: created}, plain)
 	day := func(d string) time.Time { return instant(d) }
 	for _, tc := range []struct {
 		from, to string
@@ -278,7 +285,7 @@ func TestObjectsInATimeRange(t *testing.T) {
 		}
 	}
 	// A task is never left out by a time range.
-	task := CardTask(&store.Card{ID: 8, BoardID: 1, Title: "x", DueDate: "2026-12-12", CreatedAt: created}, "09:00", "")
+	task := CardTask(&store.Card{ID: 8, BoardID: 1, Title: "x", DueDate: "2026-12-12", CreatedAt: created}, plain)
 	if !task.In(day("2027-01-01T00:00:00Z"), day("2027-02-01T00:00:00Z")) {
 		t.Error("a task is left out of a time range")
 	}

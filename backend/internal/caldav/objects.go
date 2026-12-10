@@ -75,7 +75,7 @@ func (s *Server) put(w http.ResponseWriter, r *http.Request, where *target) {
 		s.fail(w, r, err)
 		return
 	}
-	o := cardObject(where.set, card, s.morning, s.base)
+	o := cardObject(where.set, card, s.style(user))
 	if o == nil {
 		http.Error(w, "There is no such task in this calendar.", http.StatusForbidden)
 		return
@@ -113,7 +113,7 @@ func (s *Server) complete(w http.ResponseWriter, r *http.Request, card *store.Ca
 		s.fail(w, r, err)
 		return
 	}
-	if o := cardObject(tasks, card, s.morning, s.base); o != nil {
+	if o := cardObject(tasks, card, s.style(user)); o != nil {
 		w.Header().Set("ETag", o.ETag())
 	}
 	w.WriteHeader(http.StatusNoContent)

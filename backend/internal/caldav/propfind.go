@@ -72,7 +72,7 @@ func (s *Server) describes(ctx context.Context, user *store.User, where *target,
 		answers = append(answers, describe(Home, principalProps(), req))
 		if deep {
 			for _, c := range both {
-				props, err := s.collectionProps(ctx, user, c, ctag)
+				props, err := s.collectionProps(ctx, user, c, ctag, req)
 				if err != nil {
 					return nil, err
 				}
@@ -80,7 +80,7 @@ func (s *Server) describes(ctx context.Context, user *store.User, where *target,
 			}
 		}
 	default:
-		props, err := s.collectionProps(ctx, user, where.set, ctag)
+		props, err := s.collectionProps(ctx, user, where.set, ctag, req)
 		if err != nil {
 			return nil, err
 		}

@@ -60,6 +60,19 @@ const (
 	utcTime      = "20060102T150405Z"
 )
 
+// Style is what an object needs to know about the account it is written for.
+type Style struct {
+	// Morning is the wall-clock time (HH:MM) at which a day rings that has no time of its own.
+	Morning string
+	// Base is the public address of the server; empty when it is not known, and then an object carries no link.
+	Base string
+	// Zone is the time zone of the account, nil when it has none. In a zone the
+	// time of a card and the morning of a day are told on the clock of the zone,
+	// and the object defines the zone for the client. Without one they are told
+	// as a local time that names no zone: a client would label a zoned one.
+	Zone *time.Location
+}
+
 // EventUID names an event of the calendar in a client.
 func EventUID(id int64) string { return fmt.Sprintf("event-%d@cards", id) }
 
@@ -91,18 +104,20 @@ func SplitUID(uid string) (kind string, id int64, err error) {
 }
 
 // Event writes an event of the calendar. An all-day event stores its days, the
-// last one included; an event with a time stores instants in UTC. morning is
-// the wall-clock time an all-day event rings at, HH:MM.
-func Event(e *store.Event, morning, base string) *Object {
+// last one included; an event with a time stores instants in UTC. The reminder
+// of an all-day event is a moment of the clock: in the zone of the account
+// when it has one, a local one otherwise.
+func Event(e *store.Event, st Style) *Object {
 	var w writer
-	w.calendar()
+	// The zone is defined when the morning the event rings at is told in it.
+	w.calendar(st.Zone, e.AllDay && rings(e.ReminderMinutes))
 	o := w.begin(KindEvent)
 	o.text("UID", EventUID(e.ID))
 	o.raw("DTSTAMP", "", stamp(e.CreatedAt))
 	o.text("SUMMARY", e.Title)
 	o.text("DESCRIPTION", e.Notes)
 	o.text("LOCATION", e.Location)
-	o.link(base, fmt.Sprintf("/calendar?event=%d", e.ID))
+	o.link(st.Base, fmt.Sprintf("/calendar?event=%d", e.ID))
 
 	var start, end time.Time
 	if e.AllDay {
@@ -122,14 +137,14 @@ func Event(e *store.Event, morning, base string) *Object {
 	}
 	o.raw("STATUS", "", "CONFIRMED")
 
-	if e.ReminderMinutes != nil && *e.ReminderMinutes > 0 {
+	if rings(e.ReminderMinutes) {
 		a := o.begin("VALARM")
 		a.raw("ACTION", "", "DISPLAY")
 		a.text("DESCRIPTION", e.Title)
 		if e.AllDay {
 			// The day of an all-day event starts at midnight for a client; the
 			// reminder is set to the morning instead.
-			a.raw("TRIGGER", "VALUE=DATE-TIME", alarmAt(start, morning, *e.ReminderMinutes))
+			a.raw("TRIGGER", trigger(st.Zone), alarmAt(start, st.Morning, *e.ReminderMinutes, st.Zone))
 		} else {
 			a.raw("TRIGGER", "", fmt.Sprintf("-PT%dM", *e.ReminderMinutes))
 		}
@@ -142,17 +157,8 @@ func Event(e *store.Event, morning, base string) *Object {
 // CardEvent writes an open card with dates as an event. A card without times
 // lasts its whole days; one with a time starts and ends at the times it has,
 // where a card with one time lasts an hour from it.
-func CardEvent(c *store.Card, morning, base string) *Object {
-	var w writer
-	w.calendar()
-	o := w.begin(KindEvent)
-	o.text("UID", CardUID(c.ID))
-	o.raw("DTSTAMP", "", stamp(c.CreatedAt))
-	o.text("SUMMARY", c.Title)
-	o.text("DESCRIPTION", c.Description)
-	o.categories(c.Labels)
-	o.link(base, fmt.Sprintf("/boards/%d?card=%d", c.BoardID, c.ID))
-
+func CardEvent(c *store.Card, st Style) *Object {
+	zone := st.Zone
 	first, last := c.StartDate, c.DueDate
 	if first == "" {
 		first = c.DueDate
@@ -177,6 +183,17 @@ func CardEvent(c *store.Card, morning, base string) *Object {
 		lastClock = c.StartTime
 	}
 
+	var w writer
+	// The days of a card need no clock; its times are told in the zone of the account when it has one.
+	w.calendar(zone, firstClock != "" || lastClock != "")
+	o := w.begin(KindEvent)
+	o.text("UID", CardUID(c.ID))
+	o.raw("DTSTAMP", "", stamp(c.CreatedAt))
+	o.text("SUMMARY", c.Title)
+	o.text("DESCRIPTION", c.Description)
+	o.categories(c.Labels)
+	o.link(st.Base, fmt.Sprintf("/boards/%d?card=%d", c.BoardID, c.ID))
+
 	if firstClock == "" && lastClock == "" {
 		o.raw("DTSTART", "VALUE=DATE", compact(first))
 		o.raw("DTEND", "VALUE=DATE", compact(to.AddDate(0, 0, 1).Format(dayLayout)))
@@ -186,36 +203,39 @@ func CardEvent(c *store.Card, morning, base string) *Object {
 		return w.object(CardUID(c.ID), KindEvent, from, to.AddDate(0, 0, 1))
 	}
 
-	start, end := clock(from, firstClock), clock(to, lastClock)
+	start, end := clock(from, firstClock, zone), clock(to, lastClock, zone)
 	if !end.After(start) {
 		// A card due at a time on one day is on the calendar for an hour.
 		end = start.Add(time.Hour)
 	}
-	o.raw("DTSTART", "", start.Format(floatingTime))
-	o.raw("DTEND", "", end.Format(floatingTime))
+	o.raw("DTSTART", zoneParam(zone), start.Format(floatingTime))
+	o.raw("DTEND", zoneParam(zone), end.Format(floatingTime))
 	o.raw("STATUS", "", "CONFIRMED")
 	o.end()
 	return w.object(CardUID(c.ID), KindEvent, start, end)
 }
 
-// CardTask writes a card with a due day as a task. The due time travels as a
-// local time without a zone: a client would label a zoned one with that zone.
-// A task that is due at a time rings at that time; one that is due on a day
-// rings in the morning of that day, at morning (HH:MM).
-func CardTask(c *store.Card, morning, base string) *Object {
+// CardTask writes a card with a due day as a task. A task that is due at a time
+// rings at that time; one that is due on a day rings in the morning of that
+// day, at Morning (HH:MM). Both are told on the clock of the zone of the
+// account when it has one, and as a local time without a zone otherwise: a
+// client would label a zoned one with that zone.
+func CardTask(c *store.Card, st Style) *Object {
+	zone := st.Zone
 	var w writer
-	w.calendar()
+	// The zone is defined when a time of the task or of the alarm it rings is told in it.
+	w.calendar(zone, c.DueTime != "" || !c.Done())
 	o := w.begin(KindTask)
 	o.text("UID", CardUID(c.ID))
 	o.raw("DTSTAMP", "", stamp(c.CreatedAt))
 	o.text("SUMMARY", c.Title)
 	o.text("DESCRIPTION", c.Description)
 	o.categories(c.Labels)
-	o.link(base, fmt.Sprintf("/boards/%d?card=%d", c.BoardID, c.ID))
+	o.link(st.Base, fmt.Sprintf("/boards/%d?card=%d", c.BoardID, c.ID))
 
 	due := day(c.DueDate)
 	if c.DueTime != "" {
-		o.raw("DUE", "", clock(due, c.DueTime).Format(floatingTime))
+		o.raw("DUE", zoneParam(zone), clock(due, c.DueTime, zone).Format(floatingTime))
 	} else {
 		o.raw("DUE", "VALUE=DATE", compact(c.DueDate))
 	}
@@ -229,11 +249,11 @@ func CardTask(c *store.Card, morning, base string) *Object {
 		a := o.begin("VALARM")
 		a.raw("ACTION", "", "DISPLAY")
 		a.text("DESCRIPTION", c.Title)
-		at := clock(due, c.DueTime)
+		at := clock(due, c.DueTime, zone)
 		if c.DueTime == "" {
-			at = clock(due, morning)
+			at = clock(due, st.Morning, zone)
 		}
-		a.raw("TRIGGER", "VALUE=DATE-TIME", at.Format(floatingTime))
+		a.raw("TRIGGER", trigger(zone), at.Format(floatingTime))
 		a.end()
 	}
 	o.end()
@@ -303,10 +323,33 @@ func (o *Object) In(start, end time.Time) bool {
 	return o.Start.Before(end) && o.End.After(start)
 }
 
-// alarmAt is the moment an all-day event rings: morning of its first day,
-// minutes earlier.
-func alarmAt(first time.Time, morning string, minutes int) string {
-	return clock(first, morning).Add(-time.Duration(minutes) * time.Minute).Format(floatingTime)
+// rings tells whether a reminder is set: a number of minutes, and more than none.
+func rings(minutes *int) bool { return minutes != nil && *minutes > 0 }
+
+// zoneParam is the parameter that names the zone of a time; empty without a zone.
+func zoneParam(zone *time.Location) string {
+	if zone == nil {
+		return ""
+	}
+	return "TZID=" + zone.String()
+}
+
+// trigger is the parameter of an alarm set to a moment: a date and a time, in
+// the zone of the account when it has one.
+func trigger(zone *time.Location) string {
+	if zone == nil {
+		return "VALUE=DATE-TIME"
+	}
+	return "VALUE=DATE-TIME;" + zoneParam(zone)
+}
+
+// alarmAt is the moment an all-day event rings: the morning of its first day,
+// minutes earlier, told on the clock of the zone of the account when it has one.
+func alarmAt(first time.Time, morning string, minutes int, zone *time.Location) string {
+	// The minutes are counted on the clock, not on the moments: a day before
+	// nine in the morning is nine in the morning, in a day with a change of the clocks too.
+	before := clock(first, morning, nil).Add(-time.Duration(minutes) * time.Minute)
+	return clock(before, before.Format(clockLayout), zone).Format(floatingTime)
 }
 
 // writer builds one object, line by line.
@@ -314,12 +357,16 @@ type writer struct {
 	buf bytes.Buffer
 }
 
-// calendar opens the calendar around the object.
-func (w *writer) calendar() {
+// calendar opens the calendar around the object and, when told so, defines
+// the zone the times of the object are told in: before the object that names it.
+func (w *writer) calendar(zone *time.Location, toldIn bool) {
 	w.line("BEGIN:VCALENDAR")
 	w.line("VERSION:2.0")
 	w.line("PRODID:" + productID)
 	w.line("CALSCALE:GREGORIAN")
+	if zone != nil && toldIn {
+		w.zone(zone)
+	}
 }
 
 // lineLimit is how many octets a line may have.
@@ -442,11 +489,16 @@ func day(date string) time.Time {
 	return t
 }
 
-// clock is a day at a wall-clock time, as a local time without a zone.
-func clock(day time.Time, hhmm string) time.Time {
+// clock is a day at a wall-clock time. Without a zone it is a local time that
+// names no moment, read as if Greenwich showed it; with a zone it is the moment
+// the clock of the zone names.
+func clock(day time.Time, hhmm string, zone *time.Location) time.Time {
 	at, err := time.Parse(clockLayout, hhmm)
 	if err != nil {
 		at, _ = time.Parse(clockLayout, "00:00")
 	}
-	return time.Date(day.Year(), day.Month(), day.Day(), at.Hour(), at.Minute(), 0, 0, time.UTC)
+	if zone == nil {
+		zone = time.UTC
+	}
+	return time.Date(day.Year(), day.Month(), day.Day(), at.Hour(), at.Minute(), 0, 0, zone)
 }

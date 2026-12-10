@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   calendar, the window of an event, the due badge — whatever the clock of the
   browser is. Without a zone the server goes by its own clock and the app by
   the clock of the browser, as before.
+- A phone is told the time zone of a user. In a zone the due time of a card
+  and the morning its day rings at travel with a `TZID`, and the object defines
+  the zone in a `VTIMEZONE`: a yearly rule per change where every year changes
+  its clocks the same way, the changes near now where they do not. A calendar
+  tells its zone in `calendar-timezone`, as an iPhone asks for it. Without a
+  zone everything travels as before, a local time that names no zone.
 
 ### Fixed
 

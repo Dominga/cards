@@ -167,7 +167,12 @@ npm run build
   discovery of the account again and again, and its calendar of events is not
   read until the list of reminders has its place. None of this moves the ctag.
 - Card due times travel as floating local time in VTODO; UTC makes iOS label
-  them "(GMT)". Events use UTC instants, all-day items use `VALUE=DATE`.
+  them "(GMT)". Events use UTC instants, all-day items use `VALUE=DATE`. In the
+  zone of an account a card time and the morning of a day travel with its `TZID`,
+  and the object carries the `VTIMEZONE` (`internal/ics/zone.go`): a yearly rule
+  per change where every year changes its clocks the same way, the changes near
+  now where it does not, and the greater offset is told as the summer one.
+  Never name a zone without defining it.
 - Calendar: `GET /api/v1/calendar` answers what a span of days holds. An
   all-day event stores dates and its last day; an event with a time stores UTC
   instants. A card is on the calendar for every day from its start to its due
@@ -192,7 +197,8 @@ npm run build
   card times as `HH:MM` (wall-clock, no zone).
 - An account may carry a time zone (`users.time_zone`, a name of the tz database; empty is
   none). Only a name of the database is taken (`internal/zone`), and the database travels
-  inside the binary. Without a zone the server goes by its own clock.
+  inside the binary. Without a zone the server goes by its own clock, the app by the clock
+  of the browser, and a phone reads a local time by its own.
 - `infra/prod/install.sh` prepares a Debian host once and again: it brings the
   host to the same state and leaves the environment file and the data alone.
   `./deploy.sh user@host` builds for the architecture of the server and swaps

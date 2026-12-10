@@ -12,6 +12,7 @@ import (
 
 	"cards/internal/ics"
 	"cards/internal/store"
+	"cards/internal/zone"
 )
 
 // collection is one of the calendars a client shows.
@@ -68,6 +69,7 @@ const taskKept = 30 * 24 * time.Hour
 // objects returns everything a collection holds for a user, in the order of
 // the time each object starts.
 func (s *Server) objects(ctx context.Context, user *store.User, c *collection) ([]*ics.Object, error) {
+	st := s.style(user)
 	var objects []*ics.Object
 	if c == events {
 		happening, err := s.store.Events(ctx, user.ID, allFrom, allTo, allDaysFrom, allDaysTo)
@@ -75,14 +77,14 @@ func (s *Server) objects(ctx context.Context, user *store.User, c *collection) (
 			return nil, err
 		}
 		for _, e := range happening {
-			objects = append(objects, ics.Event(e, s.morning, s.base))
+			objects = append(objects, ics.Event(e, st))
 		}
 		cards, err := s.store.DatedCards(ctx, user.ID, allDaysFrom, allDaysTo)
 		if err != nil {
 			return nil, err
 		}
 		for _, card := range cards {
-			objects = append(objects, ics.CardEvent(card, s.morning, s.base))
+			objects = append(objects, ics.CardEvent(card, st))
 		}
 	} else {
 		cards, err := s.store.TaskCards(ctx, user.ID, user.RemindersScope, store.FormatTime(time.Now().Add(-taskKept)))
@@ -90,7 +92,7 @@ func (s *Server) objects(ctx context.Context, user *store.User, c *collection) (
 			return nil, err
 		}
 		for _, card := range cards {
-			objects = append(objects, ics.CardTask(card, s.morning, s.base))
+			objects = append(objects, ics.CardTask(card, st))
 		}
 	}
 	sort.SliceStable(objects, func(i, j int) bool {
@@ -117,13 +119,13 @@ func (s *Server) object(ctx context.Context, user *store.User, c *collection, ui
 		if err != nil {
 			return nil, err
 		}
-		return ics.Event(event, s.morning, s.base), nil
+		return ics.Event(event, s.style(user)), nil
 	}
 	card, err := s.store.CardByID(ctx, id, user.ID)
 	if err != nil {
 		return nil, err
 	}
-	o := cardObject(c, card, s.morning, s.base)
+	o := cardObject(c, card, s.style(user))
 	if o == nil {
 		return nil, store.ErrNotFound
 	}
@@ -133,17 +135,26 @@ func (s *Server) object(ctx context.Context, user *store.User, c *collection, ui
 // cardObject is a card as a collection shows it. On the calendar it is an
 // event while it is open and has dates. It is a task while it has a due day,
 // and for a while after it was completed; nil when the collection does not show it.
-func cardObject(c *collection, card *store.Card, morning, base string) *ics.Object {
+func cardObject(c *collection, card *store.Card, st ics.Style) *ics.Object {
 	if c == events {
 		if card.Done() || (card.StartDate == "" && card.DueDate == "") {
 			return nil
 		}
-		return ics.CardEvent(card, morning, base)
+		return ics.CardEvent(card, st)
 	}
 	if card.DueDate == "" || (card.Done() && card.DoneAt < store.FormatTime(time.Now().Add(-taskKept))) {
 		return nil
 	}
-	return ics.CardTask(card, morning, base)
+	return ics.CardTask(card, st)
+}
+
+// style is what the objects of a user are written with: the morning of a day,
+// the public address of the server, and the zone of the account.
+func (s *Server) style(user *store.User) ics.Style {
+	st := ics.Style{Morning: s.morning, Base: s.base}
+	// A zone the server does not know is left out, and the times are told as before.
+	st.Zone, _ = zone.Load(user.TimeZone)
+	return st
 }
 
 // What a client may do with a collection.
@@ -207,8 +218,9 @@ const longest = 64
 
 // collectionProps is what a collection tells about itself. ctag is the change
 // counter of the server: a client asks for it to know whether to ask for more.
-// What a client set on the collection for this user is told with the rest.
-func (s *Server) collectionProps(ctx context.Context, user *store.User, c *collection, ctag int64) (map[string]string, error) {
+// What a client set on the collection for this user is told with the rest, and
+// in which namespace the client asks decides between properties that differ by it.
+func (s *Server) collectionProps(ctx context.Context, user *store.User, c *collection, ctag int64, req *request) (map[string]string, error) {
 	privileges := readOnly
 	if c.writable {
 		privileges = canWrite
@@ -229,6 +241,14 @@ func (s *Server) collectionProps(ctx context.Context, user *store.User, c *colle
 		"getetag":                          `"` + strconv.FormatInt(ctag, 10) + `"`,
 		"owner":                            `<D:href>` + Home + `</D:href>`,
 		"supported-report-set":             supportedReports,
+	}
+	// The time zone of a calendar is a definition of the zone in the namespace of
+	// the calendar, and a name alone in the one of Apple. An iPhone asks for the
+	// first, and is told it; a name for the other is not kept.
+	if loc, _ := zone.Load(user.TimeZone); loc != nil {
+		if p, ok := req.askedIn("calendar-timezone"); !ok || req.all || req.names || p.space == "" || p.space == nsCalDAV {
+			props["calendar-timezone"] = escape(ics.ZoneDefinition(loc))
+		}
 	}
 	for name, value := range settings {
 		if _, ok := kept[name]; ok {

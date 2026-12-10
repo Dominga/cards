@@ -22,6 +22,9 @@ const password = "Changeme123!"
 // base is the public address the objects carry their links with.
 const base = "https://cards.example.com"
 
+// fedorZone is the time zone of the account that has one.
+const fedorZone = "Asia/Yekaterinburg"
+
 // The days the cards of the installation are due on.
 const (
 	dayDue    = "2026-01-19" // a card with a day and no time
@@ -225,6 +228,8 @@ type env struct {
 	masha    *store.User
 	// ghost is an account that was disabled.
 	ghost *store.User
+	// fedor keeps a time zone in the account: five hours ahead of Greenwich, all year.
+	fedor *store.User
 	// cards are the cards of the family board by name.
 	cards map[string]*store.Card
 	// secret is the card of a board only Masha sees.
@@ -266,6 +271,10 @@ func newEnv(t *testing.T) *env {
 	e.ghost = account("ghost", "ru", store.ScopeAll)
 	e.ghost.DisabledAt = store.Now()
 	if err := st.UpdateUser(t.Context(), e.ghost); err != nil {
+		t.Fatal(err)
+	}
+	e.fedor = &store.User{Username: "fedor", DisplayName: "fedor", Locale: "ru", RemindersScope: store.ScopeAll, TimeZone: fedorZone}
+	if err := st.CreateUser(t.Context(), e.fedor, hash); err != nil {
 		t.Fatal(err)
 	}
 

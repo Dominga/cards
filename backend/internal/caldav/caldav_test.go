@@ -270,7 +270,7 @@ func TestTheCalendarHoldsEventsAndOpenCards(t *testing.T) {
 		t.Errorf("the etag is %s, want the hash of the body", etag)
 	}
 	// ...and the body is the object as the server writes it, line by line.
-	if body != string(ics.CardEvent(e.fresh("day"), "09:00", base).Data) {
+	if body != string(ics.CardEvent(e.fresh("day"), ics.Style{Morning: "09:00", Base: base}).Data) {
 		t.Errorf("the calendar holds another object:\n%s", body)
 	}
 	if got := text(answer, "getcontenttype"); got != calendarType {
@@ -357,7 +357,7 @@ func TestAnObjectIsReadAsItIsKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	object := ics.Event(picnic, "09:00", base)
+	object := ics.Event(picnic, ics.Style{Morning: "09:00", Base: base})
 	if res.body != string(object.Data) {
 		t.Errorf("the object is another one:\n%s", res.body)
 	}
@@ -409,7 +409,7 @@ func TestATaskIsMarkedDone(t *testing.T) {
 		t.Fatal("the card is not done")
 	}
 	// The etag is that of what the server made of the card, and of nothing the client sent.
-	object := ics.CardTask(card, "09:00", base)
+	object := ics.CardTask(card, ics.Style{Morning: "09:00", Base: base})
 	if res.header.Get("ETag") != object.ETag() || object.ETag() == held {
 		t.Errorf("the etag is %q, want %q, other than %q", res.header.Get("ETag"), object.ETag(), held)
 	}
@@ -537,8 +537,8 @@ func TestWhatMayNotChangeIsRefused(t *testing.T) {
 	// The calendar only reads, a client makes no task of its own, and a task
 	// is not changed by anything but its completion.
 	for _, r := range []struct{ method, path, body string }{
-		{"PUT", e.event(e.picnic), string(ics.Event(e.picnic, "09:00", base).Data)},
-		{"PUT", EventsPath, string(ics.CardEvent(e.cards["day"], "09:00", base).Data)},
+		{"PUT", e.event(e.picnic), string(ics.Event(e.picnic, ics.Style{Morning: "09:00", Base: base}).Data)},
+		{"PUT", EventsPath, string(ics.CardEvent(e.cards["day"], ics.Style{Morning: "09:00", Base: base}).Data)},
 		{"PUT", EventsPath + "card-9999@cards.ics", sent(e.cards["day"], "COMPLETED", "UID:card-9999@cards")},
 		{"PUT", task, sent(e.cards["day"], "COMPLETED", "UID:card-9@cards")},
 		{"PUT", TasksPath + "card-9999@cards.ics", sent(e.cards["day"], "COMPLETED", "UID:card-9999@cards")},
@@ -786,15 +786,15 @@ func TestAFailureIsNeverASavedChange(t *testing.T) {
 func TestAnOldTaskIsGone(t *testing.T) {
 	// A finished card stays a task for a while, and then leaves the reminders.
 	old := &store.Card{DueDate: dayDue, DoneAt: store.FormatTime(time.Now().Add(-taskKept - time.Hour))}
-	if cardObject(tasks, old, "09:00", "") != nil {
+	if cardObject(tasks, old, ics.Style{Morning: "09:00"}) != nil {
 		t.Error("a task finished long ago is still a task")
 	}
 	kept := &store.Card{DueDate: dayDue, DoneAt: store.FormatTime(time.Now().Add(-taskKept + time.Hour))}
-	if cardObject(tasks, kept, "09:00", "") == nil {
+	if cardObject(tasks, kept, ics.Style{Morning: "09:00"}) == nil {
 		t.Error("a task finished a while ago is gone")
 	}
 	// A finished card is not on the calendar, recently or not.
-	if cardObject(events, kept, "09:00", "") != nil {
+	if cardObject(events, kept, ics.Style{Morning: "09:00"}) != nil {
 		t.Error("a finished card is on the calendar")
 	}
 }
