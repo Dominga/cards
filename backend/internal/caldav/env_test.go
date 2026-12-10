@@ -69,6 +69,83 @@ const (
   </A:prop>
 </A:propfind>`
 
+	// askOwn is what a phone asks about the signed-in account itself, before
+	// it looks for the calendars. An iPhone sends it as it is here, line for
+	// line, with Brief and Prefer set so as not to hear of what is missing.
+	askOwn = `<?xml version="1.0" encoding="UTF-8"?>
+<A:propfind xmlns:A="DAV:">
+  <A:prop>
+    <B:calendar-home-set xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <B:calendar-user-address-set xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <A:current-user-principal/>
+    <A:displayname/>
+    <C:dropbox-home-URL xmlns:C="http://calendarserver.org/ns/"/>
+    <C:email-address-set xmlns:C="http://calendarserver.org/ns/"/>
+    <B:max-attendees-per-instance xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <C:notification-URL xmlns:C="http://calendarserver.org/ns/"/>
+    <A:principal-collection-set/>
+    <A:principal-URL/>
+    <A:resource-id/>
+    <B:schedule-inbox-URL xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <B:schedule-outbox-URL xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <A:supported-report-set/>
+  </A:prop>
+</A:propfind>
+`
+
+	// askListing is what a phone asks about the home of the calendars and
+	// about every calendar in it. An iPhone sends it as it is here, line for
+	// line, with Brief and Prefer set.
+	askListing = `<?xml version="1.0" encoding="UTF-8"?>
+<A:propfind xmlns:A="DAV:">
+  <A:prop>
+    <A:add-member/>
+    <C:allowed-sharing-modes xmlns:C="http://calendarserver.org/ns/"/>
+    <D:autoprovisioned xmlns:D="http://apple.com/ns/ical/"/>
+    <E:bulk-requests xmlns:E="http://me.com/_namespace/"/>
+    <B:calendar-alarm xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <D:calendar-color xmlns:D="http://apple.com/ns/ical/"/>
+    <B:calendar-description xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <B:calendar-free-busy-set xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <D:calendar-order xmlns:D="http://apple.com/ns/ical/"/>
+    <B:calendar-timezone xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <A:current-user-privilege-set/>
+    <B:default-alarm-vevent-date xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <B:default-alarm-vevent-datetime xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <A:displayname/>
+    <C:getctag xmlns:C="http://calendarserver.org/ns/"/>
+    <D:language-code xmlns:D="http://apple.com/ns/ical/"/>
+    <D:location-code xmlns:D="http://apple.com/ns/ical/"/>
+    <B:max-attendees-per-instance xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <A:owner/>
+    <C:pre-publish-url xmlns:C="http://calendarserver.org/ns/"/>
+    <C:publish-url xmlns:C="http://calendarserver.org/ns/"/>
+    <C:push-transports xmlns:C="http://calendarserver.org/ns/"/>
+    <C:pushkey xmlns:C="http://calendarserver.org/ns/"/>
+    <A:quota-available-bytes/>
+    <A:quota-used-bytes/>
+    <D:refreshrate xmlns:D="http://apple.com/ns/ical/"/>
+    <A:resource-id/>
+    <A:resourcetype/>
+    <B:schedule-calendar-transp xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <B:schedule-default-calendar-URL xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <C:source xmlns:C="http://calendarserver.org/ns/"/>
+    <C:subscribed-strip-alarms xmlns:C="http://calendarserver.org/ns/"/>
+    <C:subscribed-strip-attachments xmlns:C="http://calendarserver.org/ns/"/>
+    <C:subscribed-strip-todos xmlns:C="http://calendarserver.org/ns/"/>
+    <B:supported-calendar-component-set xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <B:supported-calendar-component-sets xmlns:B="urn:ietf:params:xml:ns:caldav"/>
+    <A:supported-report-set/>
+    <A:sync-token/>
+  </A:prop>
+</A:propfind>
+`
+
+	// takePlace is how a client takes the place of a list back off.
+	takePlace = `<?xml version="1.0" encoding="UTF-8"?>` + "\r\n" + `<A:propertyupdate xmlns:A="DAV:">
+  <A:remove><A:prop><B:calendar-order xmlns:B="http://apple.com/ns/ical/"/></A:prop></A:remove>
+</A:propertyupdate>`
+
 	// askObjects is how a client reads a whole calendar at once.
 	askObjects = `<?xml version="1.0" encoding="UTF-8"?>` + "\r\n" + `<A:propfind xmlns:A="DAV:" xmlns:B="urn:ietf:params:xml:ns:caldav">
   <A:prop>
@@ -78,10 +155,28 @@ const (
   </A:prop>
 </A:propfind>`
 
+	// askLanguage is a report for a property the objects do not have.
+	askLanguage = `<?xml version="1.0" encoding="UTF-8"?>` + "\r\n" + `<B:calendar-query xmlns:A="DAV:" xmlns:B="urn:ietf:params:xml:ns:caldav">
+  <A:prop>
+    <A:getetag/>
+    <A:getcontentlanguage/>
+  </A:prop>
+</B:calendar-query>`
+
 	// A change to a calendar itself, in both ways a client may try.
 	propertyUpdate = `<?xml version="1.0" encoding="UTF-8"?>` + "\r\n" + `<A:propertyupdate xmlns:A="DAV:">
   <A:set><A:prop><A:displayname>Другое</A:displayname></A:prop></A:set>
 </A:propertyupdate>`
+	takeOff = `<?xml version="1.0" encoding="UTF-8"?>` + "\r\n" + `<A:propertyupdate xmlns:A="DAV:">
+  <A:remove><A:prop><A:displayname/></A:prop></A:remove>
+</A:propertyupdate>`
+
+	// askOrder is what a phone sends to give a list its place among its lists.
+	// An iPhone sends it as soon as it sees a list that has no place yet, line
+	// for line as it is here.
+	askOrder = `<?xml version="1.0" encoding="UTF-8"?>
+<A:propertyupdate xmlns:A="DAV:"><A:set><A:prop><D:calendar-order xmlns:D="http://apple.com/ns/ical/">1</D:calendar-order></A:prop></A:set></A:propertyupdate>
+`
 	makeCalendar = `<?xml version="1.0" encoding="UTF-8"?>` + "\r\n" + `<C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
   <D:set><D:prop><D:displayname>Другое</D:displayname></D:prop></D:set>
 </C:mkcalendar>`
@@ -444,17 +539,47 @@ func found(r *element, name string) *element {
 	return nil
 }
 
-// lacks tells whether a response says it has no such property.
-func lacks(r *element, name string) bool {
+// refused returns the property a response says it would not change, or nil.
+func refused(r *element, name string) *element {
+	for _, stat := range r.all("propstat") {
+		if status := stat.get("status"); status == nil || !strings.Contains(status.text, "403") {
+			continue
+		}
+		if prop := stat.get("prop"); prop != nil {
+			if p := prop.get(name); p != nil {
+				return p
+			}
+		}
+	}
+	return nil
+}
+
+// missing returns the property a response says it has not, or nil.
+func missing(r *element, name string) *element {
 	for _, stat := range r.all("propstat") {
 		if status := stat.get("status"); status == nil || !strings.Contains(status.text, "404") {
 			continue
 		}
-		if prop := stat.get("prop"); prop != nil && prop.get(name) != nil {
-			return true
+		if prop := stat.get("prop"); prop != nil {
+			if p := prop.get(name); p != nil {
+				return p
+			}
 		}
 	}
-	return false
+	return nil
+}
+
+// lacks tells whether a response says it has no such property.
+func lacks(r *element, name string) bool {
+	return missing(r, name) != nil
+}
+
+// leadsTo is the address a property names, "" when it names none.
+func leadsTo(r *element, name string) string {
+	if href := dig(found(r, name), "href"); href != nil {
+		return href.text
+	}
+	return ""
 }
 
 // text is the text of a property a response has, "" when it has none.

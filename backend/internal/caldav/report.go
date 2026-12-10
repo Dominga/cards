@@ -41,7 +41,9 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request, where *target) {
 		http.Error(w, "The body is not a report.", http.StatusBadRequest)
 		return
 	}
-	answers, err := s.reported(r.Context(), user, where.set, root, ask(root))
+	req := ask(root)
+	req.brief = askedBriefly(r)
+	answers, err := s.reported(r.Context(), user, where.set, root, req)
 	if err != nil {
 		switch {
 		case errors.Is(err, errNoReport):
@@ -55,7 +57,7 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request, where *target) {
 		}
 		return
 	}
-	multistatus(w, answers)
+	multistatus(w, answers, req.brief)
 }
 
 // reported runs the report of the body on one calendar.

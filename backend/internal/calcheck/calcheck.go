@@ -253,13 +253,18 @@ func (c *check) walk(ctx context.Context) error {
 	for _, r := range []struct{ method, path, body, name string }{
 		{http.MethodPut, c.event, kept.body, "PUT to the calendar"},
 		{http.MethodDelete, c.task, "", "DELETE a task"},
-		{"PROPPATCH", c.task, propertyUpdate, "PROPPATCH"},
 		{"MKCALENDAR", home + "extra/", makeCalendar, "MKCALENDAR"},
 		{http.MethodPut, tasksPath + "card-999999@cards.ics", sent(kept.body, "COMPLETED", "UID:card-999999@cards"), "PUT a task that is not there"},
 	} {
 		res := c.dav(ctx, r.method, r.path, r.body)
 		c.step(res.status == http.StatusForbidden, r.name, "status %d, want 403", res.status)
 	}
+
+	// A change to the properties of a calendar is refused one property at a
+	// time, each said to be protected: a phone keeps its change to itself.
+	res = c.dav(ctx, "PROPPATCH", tasksPath, propertyUpdate)
+	c.step(res.status == http.StatusMultiStatus && strings.Contains(res.body, "cannot-modify-protected-property"),
+		"PROPPATCH", "status %d, the refusal says why: %v", res.status, strings.Contains(res.body, "cannot-modify-protected-property"))
 
 	// Without a name, or with another password, nothing is said.
 	res = c.davAs(ctx, "", "", "PROPFIND", home, "", "Depth: 0")

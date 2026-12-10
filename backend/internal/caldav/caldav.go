@@ -124,12 +124,15 @@ func (t *target) allowed() []string {
 	switch {
 	case t.root:
 		return []string{"OPTIONS", "PROPFIND"}
-	case t.home, t.uid == "":
+	case t.home:
 		return []string{"OPTIONS", "GET", "HEAD", "PROPFIND", "REPORT"}
-	case t.set.writable:
-		return []string{"OPTIONS", "GET", "HEAD", "PROPFIND", "PUT"}
+	case t.uid != "":
+		if t.set.writable {
+			return []string{"OPTIONS", "GET", "HEAD", "PROPFIND", "PUT"}
+		}
+		return []string{"OPTIONS", "GET", "HEAD", "PROPFIND"}
 	}
-	return []string{"OPTIONS", "GET", "HEAD", "PROPFIND"}
+	return []string{"OPTIONS", "GET", "HEAD", "PROPFIND", "PROPPATCH", "REPORT"}
 }
 
 // route answers everything under the home of the calendars.
@@ -150,6 +153,12 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Allow", strings.Join(where.allowed(), ", "))
+	// A change of properties is taken or refused one property at a time, in
+	// the shape a client reads as final.
+	if r.Method == "PROPPATCH" {
+		s.proppatch(w, r, where)
+		return
+	}
 	switch {
 	case where.uid != "":
 		switch r.Method {

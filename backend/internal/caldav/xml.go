@@ -15,6 +15,8 @@ import (
 const (
 	nsDAV    = "DAV:"
 	nsCalDAV = "urn:ietf:params:xml:ns:caldav"
+	nsCTag   = "http://calendarserver.org/ns/"
+	nsApple  = "http://apple.com/ns/ical/"
 )
 
 // ErrNotXML is returned for a body that is not the XML it should be.
@@ -64,7 +66,11 @@ func readXML(data []byte) (*element, error) {
 
 func bend(n node) *element {
 	e := &element{name: n.XMLName.Local, space: n.XMLName.Space, text: n.Text, attrs: map[string]string{}}
+	// A namespace is not an attribute of the element: it is where its name is.
 	for _, a := range n.Attrs {
+		if a.Name.Space == "xmlns" || (a.Name.Space == "" && a.Name.Local == "xmlns") {
+			continue
+		}
 		e.attrs[a.Name.Local] = a.Value
 	}
 	for _, child := range n.Nodes {
@@ -117,58 +123,69 @@ type property struct {
 	inner string
 }
 
-// inCalDAV are the properties of the calendar namespace; the rest are of DAV.
-var inCalDAV = map[string]bool{
-	"calendar-data": true, "calendar-description": true, "calendar-color": true,
-	"calendar-home-set": true, "calendar-timezone": true, "calendar-user-address-set": true,
-	"supported-calendar-component-set": true, "supported-calendar-data": true, "supported-report-set": true,
-	"getctag": true, "max-resource-size": true, "min-date-time": true, "max-date-time": true,
-	"max-instances": true, "max-attendees-per-instance": true, "schedule-tag": true,
+// spaces keeps the properties that are not of DAV, by the namespace each one
+// is in: most are of the calendar namespace, the change counter is of
+// CalendarServer, and the color and the place are Apple's. A property that is
+// not here is of DAV.
+var spaces = map[string]string{
+	"getctag": nsCTag, "calendar-color": nsApple, "calendar-order": nsApple,
+
+	"calendar-data": nsCalDAV, "calendar-description": nsCalDAV, "calendar-home-set": nsCalDAV,
+	"calendar-timezone": nsCalDAV, "calendar-user-address-set": nsCalDAV, "calendar-user-type": nsCalDAV,
+	"supported-calendar-component-set": nsCalDAV, "supported-calendar-data": nsCalDAV,
+	"max-resource-size": nsCalDAV, "min-date-time": nsCalDAV, "max-date-time": nsCalDAV,
+	"max-instances": nsCalDAV, "max-attendees-per-instance": nsCalDAV, "schedule-tag": nsCalDAV,
+	"schedule-inbox-URL": nsCalDAV, "schedule-outbox-URL": nsCalDAV,
 }
 
-// open is the opening tag of a property. A property the client asked for in
-// a namespace of its own is answered in that namespace.
-func (p property) open() string {
-	switch p.space {
-	case nsDAV:
-		return "<D:" + p.name + ">"
-	case nsCalDAV, "":
-		if inCalDAV[p.name] {
-			return "<C:" + p.name + ">"
-		}
-		return "<D:" + p.name + ">"
+// in tells the namespace a property is written in: the one the client asked
+// it in, or, when the client named none, the one of the server.
+func (p property) in() string {
+	if p.space != "" {
+		return p.space
 	}
-	return `<p:` + p.name + ` xmlns:p="` + escape(p.space) + `">`
+	if space, ok := spaces[p.name]; ok {
+		return space
+	}
+	return nsDAV
 }
 
-func (p property) close() string {
-	switch p.space {
+// tags are the opening and the closing tag of a property. DAV and the calendar
+// namespace have a prefix of their own on the root of an answer; a namespace
+// the client brought is declared on the property itself.
+func (p property) tags() (string, string) {
+	switch space := p.in(); space {
 	case nsDAV:
-		return "</D:" + p.name + ">"
-	case nsCalDAV, "":
-		if inCalDAV[p.name] {
-			return "</C:" + p.name + ">"
-		}
-		return "</D:" + p.name + ">"
+		return "<D:" + p.name + ">", "</D:" + p.name + ">"
+	case nsCalDAV:
+		return "<C:" + p.name + ">", "</C:" + p.name + ">"
+	default:
+		return `<p:` + p.name + ` xmlns:p="` + escape(space) + `">`, `</p:` + p.name + `>`
 	}
-	return "</p:" + p.name + ">"
 }
 
 // answer is one resource of a multistatus answer.
 type answer struct {
 	href string
 	// found are the properties the resource has; missing the names of those
-	// asked for that it does not have.
+	// asked for that it does not have; refused the names of those a change
+	// asked for and was not given.
 	found   []property
 	missing []property
+	refused []property
 	// bare leaves the found properties empty, as a list of names asks for.
 	bare bool
 	// status is set when there are no properties to speak of, as for a resource that is not there.
 	status int
 }
 
-// multistatus answers a request for properties with 207 and every resource in its own response.
-func multistatus(w http.ResponseWriter, answers []answer) {
+// multistatus answers a request for properties with 207 and every resource in
+// its own response. brief says that the answers leave out what is missing
+// because the client asked for that (RFC 7240), which the header names back.
+func multistatus(w http.ResponseWriter, answers []answer, brief bool) {
+	if brief {
+		w.Header().Set("Preference-Applied", "return=minimal")
+	}
 	var buf bytes.Buffer
 	buf.WriteString(`<?xml version="1.0" encoding="utf-8"?>` + "\r\n")
 	buf.WriteString(`<D:multistatus xmlns:D="DAV:" xmlns:C="` + nsCalDAV + `">`)
@@ -179,8 +196,9 @@ func multistatus(w http.ResponseWriter, answers []answer) {
 		if a.status != 0 {
 			fmt.Fprintf(&buf, `<D:status>HTTP/1.1 %d %s</D:status>`, a.status, http.StatusText(a.status))
 		} else {
-			propstat(&buf, a.found, http.StatusOK, a.bare)
-			propstat(&buf, a.missing, http.StatusNotFound, false)
+			propstat(&buf, a.found, http.StatusOK, a.bare, "")
+			propstat(&buf, a.missing, http.StatusNotFound, false, "")
+			propstat(&buf, a.refused, http.StatusForbidden, true, protected)
 		}
 		buf.WriteString(`</D:response>`)
 	}
@@ -192,20 +210,26 @@ func multistatus(w http.ResponseWriter, answers []answer) {
 	_, _ = w.Write(buf.Bytes())
 }
 
-// propstat writes one propstat of the properties, when there are any.
-func propstat(buf *bytes.Buffer, properties []property, status int, bare bool) {
+// protected is the error that goes with the properties a change of properties
+// asked for and did not get (RFC 4918, 16.12).
+const protected = `<D:error><D:cannot-modify-protected-property/></D:error>`
+
+// propstat writes one propstat of the properties, when there are any. why is
+// the error that explains the status, when there is one.
+func propstat(buf *bytes.Buffer, properties []property, status int, bare bool, why string) {
 	if len(properties) == 0 {
 		return
 	}
 	buf.WriteString(`<D:propstat><D:prop>`)
 	for _, p := range properties {
-		buf.WriteString(p.open())
+		open, close := p.tags()
+		buf.WriteString(open)
 		if !bare {
 			buf.WriteString(p.inner)
 		}
-		buf.WriteString(p.close())
+		buf.WriteString(close)
 	}
-	fmt.Fprintf(buf, `</D:prop><D:status>HTTP/1.1 %d %s</D:status></D:propstat>`, status, http.StatusText(status))
+	fmt.Fprintf(buf, `</D:prop><D:status>HTTP/1.1 %d %s</D:status>%s</D:propstat>`, status, http.StatusText(status), why)
 }
 
 // escape is a text inside an element of XML.

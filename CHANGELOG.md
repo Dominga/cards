@@ -29,6 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its ninety days.
 - `caldav-check` left its test event on the calendar of the account it ran
   with. It takes the event away with its board, however the check ends.
+- The Calendar and the Reminders of an iPhone could not get past the record of
+  the account. The home of the calendars now tells the phone the address of
+  the user and says that it is the principal, names its reports in the
+  namespace of RFC 3253, and leaves out the missing properties when the phone
+  asks for a brief answer. A change to the properties of a calendar is
+  answered property by property, and the place a phone gives to a list of
+  reminders is kept for that user. Before, the phone asked about the account
+  again and again and never reached its calendars.
 
 ## [0.1.0] - 2026-12-10
 

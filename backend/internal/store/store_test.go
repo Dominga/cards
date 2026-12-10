@@ -43,7 +43,7 @@ func TestOpenAppliesMigrations(t *testing.T) {
 	rows.Close()
 
 	want := []string{
-		"attachments", "board_members", "boards", "card_labels", "card_members", "cards",
+		"attachments", "board_members", "boards", "calendar_settings", "card_labels", "card_members", "cards",
 		"checklist_items", "event_members", "events", "kv", "labels", "lists", "schema_migrations",
 		"sessions", "users",
 	}
@@ -212,6 +212,80 @@ func TestSyncSeqCountsChanges(t *testing.T) {
 		if seq, err := s.SyncSeq(ctx); err != nil || seq != i {
 			t.Errorf("sync seq after change %d = (%d, %v), want (%d, nil)", i, seq, err, i)
 		}
+	}
+}
+
+func TestCalendarSettingsAreKeptPerUser(t *testing.T) {
+	ctx := context.Background()
+	s := openTest(t)
+	user := func(name string) *User {
+		u := &User{Username: name}
+		if err := s.CreateUser(ctx, u, "hash"); err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	lex, masha := user("lex"), user("masha")
+	const tasks, events = "/caldav/tasks/", "/caldav/events/"
+
+	// Nothing was set, then a setting is kept for one calendar of one user,
+	// and the next one takes the place of the one before.
+	settings, err := s.CalendarSettings(ctx, lex.ID, tasks)
+	if err != nil || len(settings) != 0 {
+		t.Fatalf("settings of a new account = (%v, %v), want none", settings, err)
+	}
+	seq, err := s.SyncSeq(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, set := range []struct {
+		user                  int64
+		calendar, name, value string
+	}{
+		{lex.ID, tasks, "calendar-order", "1"},
+		{lex.ID, tasks, "calendar-order", "2"},
+		{lex.ID, events, "calendar-order", "3"},
+		{masha.ID, tasks, "calendar-order", "7"},
+	} {
+		if err := s.SetCalendarSetting(ctx, set.user, set.calendar, set.name, set.value); err != nil {
+			t.Fatalf("set %+v: %v", set, err)
+		}
+	}
+	for _, want := range []struct {
+		user            int64
+		calendar, value string
+	}{{lex.ID, tasks, "2"}, {lex.ID, events, "3"}, {masha.ID, tasks, "7"}} {
+		settings, err := s.CalendarSettings(ctx, want.user, want.calendar)
+		if err != nil || len(settings) != 1 || settings["calendar-order"] != want.value {
+			t.Errorf("settings of user %d for %s = (%v, %v), want calendar-order %q",
+				want.user, want.calendar, settings, err, want.value)
+		}
+	}
+	// What a client set is not a change on the board.
+	if after, err := s.SyncSeq(ctx); err != nil || after != seq {
+		t.Errorf("sync seq = (%d, %v) after settings were set, want %d", after, err, seq)
+	}
+
+	// Taken away, it is gone for that one calendar; what was never there is no error.
+	if err := s.DeleteCalendarSetting(ctx, lex.ID, tasks, "calendar-order"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteCalendarSetting(ctx, lex.ID, tasks, "calendar-order"); err != nil {
+		t.Fatal(err)
+	}
+	if settings, err := s.CalendarSettings(ctx, lex.ID, tasks); err != nil || len(settings) != 0 {
+		t.Errorf("settings = (%v, %v) after they were taken away, want none", settings, err)
+	}
+	if settings, err := s.CalendarSettings(ctx, masha.ID, tasks); err != nil || settings["calendar-order"] != "7" {
+		t.Errorf("settings of another user = (%v, %v), want calendar-order 7", settings, err)
+	}
+	// They go with the user.
+	if err := s.DeleteUser(ctx, masha.ID); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM calendar_settings`).Scan(&left); err != nil || left != 1 {
+		t.Errorf("%d settings are left with a user gone (%v), want 1", left, err)
 	}
 }
 

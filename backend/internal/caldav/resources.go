@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"cards/internal/ics"
@@ -151,37 +152,72 @@ const (
 	canWrite = readOnly + `<D:privilege><D:write/></D:privilege><D:privilege><D:write-content/></D:privilege>`
 )
 
-// The XML of the properties that do not depend on a request.
+// The XML of the properties that do not depend on a request. The reports are
+// named as RFC 3253 says: supported-report and report are of DAV, and only
+// the report itself may be of the calendar namespace.
 const (
-	supportedReports = `<C:supported-report><C:report><C:calendar-query/></C:report></C:supported-report>` +
-		`<C:supported-report><C:report><C:calendar-multiget/></C:report></C:supported-report>` +
-		`<C:supported-report><C:report><D:expand-property/></C:report></C:supported-report>` +
-		`<C:supported-report><C:report><D:principal-property-search/></D:report></C:supported-report>` +
-		`<C:supported-report><C:report><D:principal-search-property-set/></D:report></C:supported-report>`
+	supportedReports = `<D:supported-report><D:report><C:calendar-query/></D:report></D:supported-report>` +
+		`<D:supported-report><D:report><C:calendar-multiget/></D:report></D:supported-report>` +
+		`<D:supported-report><D:report><D:expand-property/></D:report></D:supported-report>` +
+		`<D:supported-report><D:report><D:principal-property-search/></D:report></D:supported-report>` +
+		`<D:supported-report><D:report><D:principal-search-property-set/></D:report></D:supported-report>`
 	supportedData = `<C:calendar-data content-type="text/calendar" version="2.0"/>`
 )
 
-// principalProps are what the root of the site and the home of the calendars
-// tell about themselves: where the calendars of the user are.
-func principalProps() map[string]string {
+// rootProps are what the root of the site tells about itself: a collection,
+// and nothing of the user but where the principal of the user is.
+func rootProps() map[string]string {
 	return map[string]string{
 		"resourcetype":           "<D:collection/>",
 		"current-user-principal": `<D:href>` + Home + `</D:href>`,
-		"principal-URL":          `<D:href>` + Home + `</D:href>`,
-		"calendar-home-set":      `<D:href>` + Home + `</D:href>`,
 		"displayname":            "Cards",
 		"supported-report-set":   supportedReports,
 	}
 }
 
+// principalProps are what the home of the calendars tells about itself. The
+// home is the principal of the signed-in user at the same time: a phone asks
+// it for the calendars of the user, and for the addresses the user is known
+// by. The user has no address of the server's own, so the principal itself
+// stands for one.
+func principalProps() map[string]string {
+	self := `<D:href>` + Home + `</D:href>`
+	return map[string]string{
+		"resourcetype":              "<D:collection/><D:principal/>",
+		"current-user-principal":    self,
+		"principal-URL":             self,
+		"principal-collection-set":  self,
+		"calendar-home-set":         self,
+		"calendar-user-address-set": self,
+		"displayname":               "Cards",
+		"supported-report-set":      supportedReports,
+	}
+}
+
+// kept are the properties of a calendar that a client may set for its user
+// alone, by the namespace each is asked in. The place of a list among the
+// lists of the user is one: a phone gives a list of reminders its place as
+// soon as it sees the list, and asks again and again until the place is kept.
+var kept = map[string]string{
+	"calendar-order": nsApple,
+}
+
+// longest is the most that is kept of such a property: a place is a short thing.
+const longest = 64
+
 // collectionProps is what a collection tells about itself. ctag is the change
 // counter of the server: a client asks for it to know whether to ask for more.
-func collectionProps(c *collection, user *store.User, ctag int64) map[string]string {
+// What a client set on the collection for this user is told with the rest.
+func (s *Server) collectionProps(ctx context.Context, user *store.User, c *collection, ctag int64) (map[string]string, error) {
 	privileges := readOnly
 	if c.writable {
 		privileges = canWrite
 	}
-	return map[string]string{
+	settings, err := s.store.CalendarSettings(ctx, user.ID, c.path)
+	if err != nil {
+		return nil, err
+	}
+	props := map[string]string{
 		"resourcetype":                     "<D:collection/><C:calendar/>",
 		"displayname":                      escape(c.title(user.Locale)),
 		"calendar-description":             escape(c.description(user.Locale)),
@@ -194,6 +230,12 @@ func collectionProps(c *collection, user *store.User, ctag int64) map[string]str
 		"owner":                            `<D:href>` + Home + `</D:href>`,
 		"supported-report-set":             supportedReports,
 	}
+	for name, value := range settings {
+		if _, ok := kept[name]; ok {
+			props[name] = escape(value)
+		}
+	}
+	return props, nil
 }
 
 // objectProps is what one object tells about itself.
@@ -213,6 +255,9 @@ type request struct {
 	names bool
 	// all asks for everything a resource has.
 	all bool
+	// brief asks to hear only of the properties there are and nothing of those
+	// that are missing: Prefer: return=minimal, or Brief: t.
+	brief bool
 	// asked are the properties asked for, in the namespaces of the client.
 	asked []property
 }
@@ -224,7 +269,7 @@ func readRequest(r *http.Request) (*request, error) {
 		return nil, err
 	}
 	if len(bytes.TrimSpace(data)) == 0 {
-		return &request{all: true}, nil
+		return &request{all: true, brief: askedBriefly(r)}, nil
 	}
 	root, err := readXML(data)
 	if err != nil {
@@ -233,7 +278,22 @@ func readRequest(r *http.Request) (*request, error) {
 	if root.name != "propfind" {
 		return nil, ErrNotXML
 	}
-	return ask(root), nil
+	req := ask(root)
+	req.brief = askedBriefly(r)
+	return req, nil
+}
+
+// askedBriefly tells whether a client asked not to be told of the properties
+// that are missing. Prefer: return=minimal says so (RFC 7240); Brief: t said
+// so before it came, and a phone sends both.
+func askedBriefly(r *http.Request) bool {
+	for _, pref := range strings.Split(r.Header.Get("Prefer"), ",") {
+		if strings.EqualFold(strings.TrimSpace(pref), "return=minimal") {
+			return true
+		}
+	}
+	brief := strings.TrimSpace(r.Header.Get("Brief"))
+	return strings.EqualFold(brief, "t") || strings.EqualFold(brief, "true")
 }
 
 // ask reads the prop element of a request. Without one, everything is asked for.
@@ -255,7 +315,8 @@ func ask(root *element) *request {
 }
 
 // describe answers for one resource: the properties it has of those asked for,
-// and the names of the rest. A property is answered in the namespace the client asked it in.
+// and the names of the rest, unless the client asked not to hear of them. A
+// property is answered in the namespace the client asked it in.
 func describe(href string, have map[string]string, req *request) answer {
 	a := answer{href: href, bare: req.names}
 	for name, inner := range have {
@@ -267,7 +328,7 @@ func describe(href string, have map[string]string, req *request) answer {
 			a.found = append(a.found, property{name: name, space: space, inner: inner})
 		}
 	}
-	if !req.all && !req.names {
+	if !req.all && !req.names && !req.brief {
 		for _, p := range req.asked {
 			if _, ok := have[p.name]; !ok {
 				a.missing = append(a.missing, p)

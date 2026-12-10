@@ -44,7 +44,7 @@ func (s *Server) propfind(w http.ResponseWriter, r *http.Request, where *target)
 		s.fail(w, r, err)
 		return
 	}
-	multistatus(w, answers)
+	multistatus(w, answers, req.brief)
 }
 
 // describes answers for a place and, when asked, for what lies directly in it.
@@ -63,8 +63,8 @@ func (s *Server) describes(ctx context.Context, user *store.User, where *target,
 	var answers []answer
 	switch {
 	case where.root:
-		// The root holds the home of the calendars and nothing else.
-		answers = append(answers, describe("/", principalProps(), req))
+		// The root points at the principal and holds nothing else.
+		answers = append(answers, describe("/", rootProps(), req))
 		if deep {
 			answers = append(answers, describe(Home, principalProps(), req))
 		}
@@ -72,11 +72,19 @@ func (s *Server) describes(ctx context.Context, user *store.User, where *target,
 		answers = append(answers, describe(Home, principalProps(), req))
 		if deep {
 			for _, c := range both {
-				answers = append(answers, describe(c.path, collectionProps(c, user, ctag), req))
+				props, err := s.collectionProps(ctx, user, c, ctag)
+				if err != nil {
+					return nil, err
+				}
+				answers = append(answers, describe(c.path, props, req))
 			}
 		}
 	default:
-		answers = append(answers, describe(where.set.path, collectionProps(where.set, user, ctag), req))
+		props, err := s.collectionProps(ctx, user, where.set, ctag)
+		if err != nil {
+			return nil, err
+		}
+		answers = append(answers, describe(where.set.path, props, req))
 		if deep {
 			objects, err := s.objects(ctx, user, where.set)
 			if err != nil {

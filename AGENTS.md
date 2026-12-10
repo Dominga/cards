@@ -132,7 +132,7 @@ npm run build
   cards with a due day, the open ones and those finished within the last 30
   days, by the reminder scope of the user) takes exactly one kind of write, a
   PUT whose VTODO changes the completion state. Any other change is refused
-  with 403.
+  with 403, a PROPPATCH property by property (below).
 - A PUT that changes the completion is answered 204 with the ETag of the object
   the server made. A PUT that changes nothing, or something the server does not
   take (another name, another day), is answered 200 with the object as the
@@ -145,9 +145,27 @@ npm run build
 - The root patterns of the mux are `OPTIONS /{$}` and `PROPFIND /{$}`: a
   pattern for the whole subtree clashes with the well-known address, which
   takes every method.
-- `getctag` is answered in the namespace the client asked in (Apple asks in
-  `http://calendarserver.org/ns/`). No `sync-token` is advertised: a client
+- A property is answered in the namespace the client asked it in (`getctag` of
+  CalendarServer, `calendar-color` of Apple), and a property the client asks
+  for that is not there is named as missing in the same namespace, in a
+  propstat of its own. With `Prefer: return=minimal` or `Brief: t` (an iPhone
+  sends both) the answer leaves the missing ones out and carries
+  `Preference-Applied: return=minimal`. No `sync-token` is advertised: a client
   that saw one would ask with `sync-collection`, which is refused.
+- `/caldav/` is the principal and the home of the calendars at once. Asked
+  about itself, it tells `calendar-user-address-set` (the principal is the
+  address of the user, who has no address of the server), `calendar-home-set`,
+  `current-user-principal` and `principal-URL`, says `principal` in
+  `resourcetype`, and names its reports as RFC 3253 does, `DAV:supported-report`
+  around `DAV:report`. An iPhone that is not told the address of its user asks
+  about the account again and again and never reaches its calendars. The root
+  `/` is only a collection that points at the principal.
+- A PROPPATCH is answered property by property in a 207: `calendar-order`, the
+  place a phone gives to a list as soon as it sees it, is kept per user in
+  `calendar_settings`, and every other property comes back as 403 with
+  `DAV:cannot-modify-protected-property`. A bare 403 makes the phone start the
+  discovery of the account again and again, and its calendar of events is not
+  read until the list of reminders has its place. None of this moves the ctag.
 - Card due times travel as floating local time in VTODO; UTC makes iOS label
   them "(GMT)". Events use UTC instants, all-day items use `VALUE=DATE`.
 - Calendar: `GET /api/v1/calendar` answers what a span of days holds. An
@@ -241,7 +259,10 @@ npm run build
   its own.
 - A CalDAV test sends the bodies a phone sends and reads the answers by the
   local names of the elements, whatever prefixes the client chose
-  (`internal/caldav`). `internal/calcheck` walks through the whole path against
+  (`internal/caldav`). `askOwn`, `askListing` and `askOrder` are what an
+  iPhone on iOS 27 sent to the home, byte for byte: when a phone sends
+  something new, its body goes next to them the same way. `internal/calcheck`
+  walks through the whole path against
   `api.New` in one process; `./dev.sh caldav-check` does the same against the
   running app through its address, with a board of its own that it removes.
 - The dev server of Vite answers every OPTIONS in its CORS middleware, before

@@ -126,6 +126,131 @@ func TestAPhoneFindsItsCalendars(t *testing.T) {
 	}
 }
 
+func TestAPhoneIsToldAboutItself(t *testing.T) {
+	e := newEnv(t)
+	if len(askOwn) != 819 {
+		t.Errorf("the body is %d bytes, want the 819 a phone sends", len(askOwn))
+	}
+
+	// A phone asks about the account with Brief and Prefer set, so as to hear
+	// only of the properties there are, and the answer says that it listened.
+	res := e.ask("lex", "PROPFIND", Home, askOwn, "Depth: 0", "Brief: t", "Prefer: return=minimal")
+	res.want(t, http.StatusMultiStatus)
+	home := listed(t, res)[Home]
+	if home == nil {
+		t.Fatalf("no answer for the home:\n%s", res.body)
+	}
+	if got := res.header.Get("Preference-Applied"); got != "return=minimal" {
+		t.Errorf("Preference-Applied is %q", got)
+	}
+	// The home is the principal of the user: it says where the calendars are
+	// and by what address the user is known.
+	for name, want := range map[string]string{
+		"calendar-home-set": Home, "calendar-user-address-set": Home, "current-user-principal": Home,
+		"principal-URL": Home, "principal-collection-set": Home,
+	} {
+		if got := leadsTo(home, name); got != want {
+			t.Errorf("%s leads to %q, want %q", name, got, want)
+		}
+	}
+	if got := text(home, "displayname"); got != "Cards" {
+		t.Errorf("the home is called %q", got)
+	}
+	// Each property comes back in the namespace it was asked in.
+	for name, want := range map[string]string{
+		"calendar-home-set": nsCalDAV, "calendar-user-address-set": nsCalDAV, "principal-URL": nsDAV,
+		"principal-collection-set": nsDAV, "supported-report-set": nsDAV,
+	} {
+		if p := found(home, name); p == nil {
+			t.Errorf("%s is not answered:\n%s", name, res.body)
+		} else if p.space != want {
+			t.Errorf("%s is answered in %q, want %q", name, p.space, want)
+		}
+	}
+	// The reports are named as RFC 3253 says: supported-report and report are
+	// of DAV, and only the report itself may be of the calendar namespace.
+	var reports []string
+	for _, one := range found(home, "supported-report-set").all("supported-report") {
+		report := one.get("report")
+		if one.space != nsDAV || report == nil || report.space != nsDAV || len(report.children) != 1 {
+			t.Errorf("a report is named amiss:\n%s", res.body)
+			continue
+		}
+		kind := report.children[0]
+		reports = append(reports, kind.space+kind.name)
+	}
+	slices.Sort(reports)
+	want := []string{nsDAV + "expand-property", nsDAV + "principal-property-search", nsDAV + "principal-search-property-set",
+		nsCalDAV + "calendar-multiget", nsCalDAV + "calendar-query"}
+	slices.Sort(want)
+	if !slices.Equal(reports, want) {
+		t.Errorf("the reports are %v, want %v", reports, want)
+	}
+	// What the home has not is not spoken of at all.
+	for _, name := range []string{"schedule-inbox-URL", "schedule-outbox-URL", "dropbox-home-URL", "notification-URL",
+		"email-address-set", "resource-id", "max-attendees-per-instance"} {
+		if found(home, name) != nil || missing(home, name) != nil {
+			t.Errorf("the home speaks of %s, which it has not:\n%s", name, res.body)
+		}
+	}
+
+	// Asked plainly, the answer names every property that is missing, in the
+	// namespace it was asked in.
+	res = e.ask("lex", "PROPFIND", Home, askOwn, "Depth: 0").want(t, http.StatusMultiStatus)
+	home = listed(t, res)[Home]
+	if got := res.header.Get("Preference-Applied"); got != "" {
+		t.Errorf("Preference-Applied is %q", got)
+	}
+	if leadsTo(home, "calendar-user-address-set") != Home {
+		t.Errorf("the user has no address:\n%s", res.body)
+	}
+	for name, want := range map[string]string{
+		"schedule-inbox-URL": nsCalDAV, "schedule-outbox-URL": nsCalDAV, "max-attendees-per-instance": nsCalDAV,
+		"dropbox-home-URL": nsCTag, "notification-URL": nsCTag, "email-address-set": nsCTag, "resource-id": nsDAV,
+	} {
+		p := missing(home, name)
+		if p == nil {
+			t.Errorf("%s is not named as missing:\n%s", name, res.body)
+		} else if p.space != want {
+			t.Errorf("%s is missing in %q, want %q", name, p.space, want)
+		}
+	}
+
+	// The home is said to be the principal; the root of the site is a
+	// collection that points at it and speaks of nothing else of the user.
+	res = e.ask("lex", "PROPFIND", Home, askPrincipal, "Depth: 0").want(t, http.StatusMultiStatus)
+	if dig(found(listed(t, res)[Home], "resourcetype"), "principal") == nil {
+		t.Errorf("the home is not said to be a principal:\n%s", res.body)
+	}
+	res = e.ask("lex", "PROPFIND", "/", askHome, "Depth: 0").want(t, http.StatusMultiStatus)
+	root := listed(t, res)["/"]
+	if dig(found(root, "resourcetype"), "principal") != nil || leadsTo(root, "current-user-principal") != Home ||
+		found(root, "calendar-home-set") != nil || found(root, "calendar-user-address-set") != nil {
+		t.Errorf("the root speaks of the user as the principal would:\n%s", res.body)
+	}
+
+	// A report is answered the same way: asked briefly, it speaks of what the
+	// objects have; asked plainly, it names the rest as missing.
+	res = e.ask("lex", "REPORT", TasksPath, askLanguage, "Depth: 1", "Brief: t").want(t, http.StatusMultiStatus)
+	if got := res.header.Get("Preference-Applied"); got != "return=minimal" {
+		t.Errorf("Preference-Applied is %q", got)
+	}
+	for href, r := range listed(t, res) {
+		if found(r, "getetag") == nil || missing(r, "getcontentlanguage") != nil {
+			t.Errorf("%s is answered amiss:\n%s", href, res.body)
+		}
+	}
+	res = e.ask("lex", "REPORT", TasksPath, askLanguage, "Depth: 1").want(t, http.StatusMultiStatus)
+	if res.header.Get("Preference-Applied") != "" {
+		t.Errorf("Preference-Applied is %q", res.header.Get("Preference-Applied"))
+	}
+	for href, r := range listed(t, res) {
+		if found(r, "getetag") == nil || missing(r, "getcontentlanguage") == nil {
+			t.Errorf("%s is answered amiss:\n%s", href, res.body)
+		}
+	}
+}
+
 func TestTheCalendarHoldsEventsAndOpenCards(t *testing.T) {
 	e := newEnv(t)
 
@@ -421,8 +546,6 @@ func TestWhatMayNotChangeIsRefused(t *testing.T) {
 		{"PUT", task, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:card-1@cards\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"},
 		{"PUT", task, "This is not a calendar."},
 		{"DELETE", task, ""},
-		{"PROPPATCH", task, propertyUpdate},
-		{"PROPPATCH", Home, propertyUpdate},
 		{"MKCALENDAR", Home + "extra/", makeCalendar},
 		{"MKCOL", Home + "extra/", ""},
 		{"POST", TasksPath, ""},
@@ -432,6 +555,33 @@ func TestWhatMayNotChangeIsRefused(t *testing.T) {
 			t.Errorf("%s %s: status %d, want 403", r.method, r.path, res.status)
 		}
 	}
+
+	// A change to the properties of a calendar is refused one property at a
+	// time: each is said to be protected, which a client takes as final. The
+	// name stays, whether it is set or taken off, and neither the home nor an
+	// object has a property a client may change, not even the place of a list.
+	for _, r := range []struct{ path, body, name, space string }{
+		{TasksPath, propertyUpdate, "displayname", nsDAV}, {TasksPath, takeOff, "displayname", nsDAV},
+		{EventsPath, propertyUpdate, "displayname", nsDAV}, {Home, propertyUpdate, "displayname", nsDAV},
+		{Home, askOrder, "calendar-order", nsApple}, {task, propertyUpdate, "displayname", nsDAV},
+		{task, askOrder, "calendar-order", nsApple},
+	} {
+		res := e.ask("lex", "PROPPATCH", r.path, r.body).want(t, http.StatusMultiStatus)
+		if p := refused(listed(t, res)[r.path], r.name); p == nil || p.space != r.space {
+			t.Errorf("%s: %s is not refused in %q:\n%s", r.path, r.name, r.space, res.body)
+		}
+		if !strings.Contains(res.body, "<D:error><D:cannot-modify-protected-property/></D:error>") {
+			t.Errorf("%s: the refusal does not say why:\n%s", r.path, res.body)
+		}
+	}
+	// A body that is not a change of properties asks for nothing.
+	e.ask("lex", "PROPPATCH", TasksPath, "This is not XML.").want(t, http.StatusBadRequest)
+	e.ask("lex", "PROPPATCH", TasksPath, askHome).want(t, http.StatusBadRequest)
+	res := e.ask("lex", "PROPFIND", TasksPath, askCalendars, "Depth: 0").want(t, http.StatusMultiStatus)
+	if got := text(listed(t, res)[TasksPath], "displayname"); got != "Cards: Напоминания" {
+		t.Errorf("the reminders are called %q after a change that was refused", got)
+	}
+
 	// A change asked against what the client saw, when that is gone, is not
 	// made: the client reads the object again.
 	e.ask("lex", "PUT", task, sent(e.cards["day"], "COMPLETED"), `If-Match: "0123456789abcdef"`).want(t, http.StatusPreconditionFailed)
@@ -449,6 +599,79 @@ func TestWhatMayNotChangeIsRefused(t *testing.T) {
 	e.ask("lex", "PUT", e.task("theirs"), sent(e.cards["theirs"], "COMPLETED")).want(t, http.StatusForbidden)
 	// What a user may see is theirs to tick, as on the board.
 	e.ask("masha", "PUT", task, sent(e.cards["day"], "COMPLETED")).want(t, http.StatusNoContent)
+}
+
+func TestAPhoneGivesItsListAPlace(t *testing.T) {
+	e := newEnv(t)
+	if len(askOrder) != 198 || len(askListing) != 2237 {
+		t.Errorf("the bodies are %d and %d bytes, want the 198 and the 2237 a phone sends", len(askOrder), len(askListing))
+	}
+	before := e.ctag()
+	// A calendar says it takes changes to its properties.
+	res := e.ask("lex", "OPTIONS", TasksPath, "").want(t, http.StatusOK)
+	if got := res.header.Get("Allow"); got != "OPTIONS, GET, HEAD, PROPFIND, PROPPATCH, REPORT" {
+		t.Errorf("Allow is %q", got)
+	}
+	// asPhone asks the way a phone asks about the calendars.
+	asPhone := func(who, method, path, body string) response {
+		return e.ask(who, method, path, body, "Depth: 1", "Brief: t", "Prefer: return=minimal")
+	}
+
+	// A phone gives a list its place as soon as it sees it...
+	res = asPhone("lex", "PROPPATCH", TasksPath, askOrder).want(t, http.StatusMultiStatus)
+	list := listed(t, res)[TasksPath]
+	if found(list, "calendar-order") == nil || len(list.all("propstat")) != 1 {
+		t.Fatalf("the place of the list is not taken:\n%s", res.body)
+	}
+	// ...and finds it again when it asks about the calendars.
+	res = asPhone("lex", "PROPFIND", Home, askListing).want(t, http.StatusMultiStatus)
+	if got := order(t, res); !slices.Equal(got, []string{Home, EventsPath, TasksPath}) {
+		t.Errorf("the home lists %v", got)
+	}
+	calendars := listed(t, res)
+	place := found(calendars[TasksPath], "calendar-order")
+	if place == nil || place.text != "1" || place.space != nsApple {
+		t.Errorf("the place of the reminders is %q in %q, want 1 in the namespace of Apple:\n%s",
+			text(calendars[TasksPath], "calendar-order"), place.space, res.body)
+	}
+	// A phone asks not to hear of what is missing, and hears only what there is.
+	for href, c := range calendars {
+		for _, stat := range c.all("propstat") {
+			if status := stat.get("status"); status != nil && strings.Contains(status.text, "404") {
+				t.Errorf("%s tells of what is missing though the phone asked not to:\n%s", href, res.body)
+			}
+		}
+	}
+	if ctag := found(calendars[TasksPath], "getctag"); ctag == nil || ctag.text != strconv.FormatInt(before, 10) {
+		t.Errorf("the ctag of the reminders is %q, want %d", text(calendars[TasksPath], "getctag"), before)
+	}
+	// It is the place of this user alone.
+	res = asPhone("masha", "PROPFIND", Home, askListing).want(t, http.StatusMultiStatus)
+	if found(listed(t, res)[TasksPath], "calendar-order") != nil {
+		t.Errorf("another user is given the place too:\n%s", res.body)
+	}
+
+	// Taken off, it is gone. None of it is a change on the board.
+	asPhone("lex", "PROPPATCH", TasksPath, takePlace).want(t, http.StatusMultiStatus)
+	res = asPhone("lex", "PROPFIND", Home, askListing).want(t, http.StatusMultiStatus)
+	if found(listed(t, res)[TasksPath], "calendar-order") != nil {
+		t.Errorf("the place is still there:\n%s", res.body)
+	}
+	if e.ctag() != before {
+		t.Errorf("the ctag moved from %d to %d", before, e.ctag())
+	}
+
+	// Not a place, not in the namespace of Apple, or too long to be one, is
+	// refused like everything else.
+	for _, body := range []string{
+		`<A:propertyupdate xmlns:A="DAV:"><A:set><A:prop><A:calendar-order>1</A:calendar-order></A:prop></A:set></A:propertyupdate>`,
+		strings.Replace(askOrder, ">1<", ">"+strings.Repeat("9", longest+1)+"<", 1),
+	} {
+		res = asPhone("lex", "PROPPATCH", TasksPath, body).want(t, http.StatusMultiStatus)
+		if refused(listed(t, res)[TasksPath], "calendar-order") == nil {
+			t.Errorf("what is not a place is taken:\n%s", res.body)
+		}
+	}
 }
 
 func TestReportsTheServerDoesNotSpeak(t *testing.T) {
@@ -484,6 +707,7 @@ func TestTheNameAndPasswordAreAsked(t *testing.T) {
 			{"REPORT", TasksPath, askSpan(ics.KindTask, "", "")},
 			{"GET", e.task("day"), ""},
 			{"PUT", e.task("day"), sent(e.cards["day"], "COMPLETED")},
+			{"PROPPATCH", TasksPath, askOrder},
 		} {
 			res := e.ask(who, r.method, r.path, r.body, "Depth: 1")
 			if res.status != http.StatusUnauthorized {
