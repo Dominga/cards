@@ -31,7 +31,14 @@ type Store struct {
 // Open opens (creating when needed) the database at path and applies pending
 // migrations. The special path ":memory:" gives a private in-memory database.
 func Open(ctx context.Context, path string) (*Store, error) {
-	dsn := "file::memory:"
+	// The pragmas are applied to every connection the pool opens, the private
+	// in-memory database of the tests included: without foreign keys nothing
+	// would be deleted together with what it belongs to.
+	pragma := url.Values{}
+	for _, setting := range []string{"busy_timeout(5000)", "journal_mode(WAL)", "foreign_keys(1)", "synchronous(NORMAL)"} {
+		pragma.Add("_pragma", setting)
+	}
+	dsn := "file::memory:?" + pragma.Encode()
 	if path != ":memory:" {
 		abs, err := filepath.Abs(path)
 		if err != nil {
@@ -40,14 +47,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 			return nil, fmt.Errorf("create data directory: %w", err)
 		}
-		// The pragmas are applied to every connection the pool opens.
-		u := url.URL{
-			Scheme: "file",
-			Path:   abs,
-			RawQuery: "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)" +
-				"&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)",
-		}
-		dsn = u.String()
+		dsn = (&url.URL{Scheme: "file", Path: abs, RawQuery: pragma.Encode()}).String()
 	}
 
 	db, err := sql.Open("sqlite", dsn)

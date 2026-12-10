@@ -78,8 +78,10 @@ npm run build
 - Data lives in one SQLite file (`CARDS_DATA_DIR/cards.db`); uploaded files in
   `CARDS_DATA_DIR/files/`.
 - Access: a board, card or event is visible when its `visibility` is `all`
-  (the whole family) or the user is in its member list. Everything visible is
-  editable by every user; only admins manage users.
+  (the whole family) or the user is in its member list, and a card also needs
+  its board to be visible. Everything visible is editable by every user; only
+  admins manage users. Something private always keeps at least one member, and
+  what only a deleted user could see becomes visible to the whole family.
 - "Done" is a flag on the card (`done_at` plus the list it came from), not a
   column of the board.
 - CalDAV: `/caldav/events/` is read-only (VEVENT: events and dated cards),
@@ -98,6 +100,12 @@ npm run build
   `X-CSRF-Token` header. `GET /api/v1/meta` returns the signed-in user together
   with that token: the client keeps nothing of the session between page loads.
 - A request whose client went away is answered with 499 and is not an error.
+- Ordered rows (boards, lists, cards, checklist items) carry a `position`.
+  A move names its neighbours (`before_id`, `after_id`); the store places the
+  row between them and never trusts a client's idea of positions.
+- A change to a card may send the `version` it is based on; the server answers
+  409 `stale` when the card has moved on. `last_member` (409) refuses to leave
+  a private board or card without a member.
 - Timestamps are stored as RFC 3339 UTC strings, dates as `YYYY-MM-DD`,
   card times as `HH:MM` (wall-clock, no zone).
 - Schema changes are new numbered SQL files in `backend/migrations/`; they are

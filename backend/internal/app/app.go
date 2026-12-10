@@ -41,7 +41,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, version strin
 		return nil, err
 	}
 	if !cfg.IsProduction() {
-		if err := seedDevelopment(ctx, st, log); err != nil {
+		if err := seedDevelopment(ctx, st, cfg, log); err != nil {
 			st.Close()
 			return nil, fmt.Errorf("seed development data: %w", err)
 		}

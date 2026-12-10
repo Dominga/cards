@@ -58,6 +58,33 @@ func (s *Server) Mount(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/users", s.admin(s.createUser))
 	mux.Handle("PATCH /api/v1/users/{id}", s.admin(s.updateUser))
 	mux.Handle("DELETE /api/v1/users/{id}", s.admin(s.deleteUser))
+
+	mux.Handle("GET /api/v1/boards", s.authed(s.listBoards))
+	mux.Handle("POST /api/v1/boards", s.authed(s.createBoard))
+	mux.Handle("GET /api/v1/boards/{id}", s.authed(s.getBoard))
+	mux.Handle("PATCH /api/v1/boards/{id}", s.authed(s.updateBoard))
+	mux.Handle("POST /api/v1/boards/{id}/move", s.authed(s.moveBoard))
+	mux.Handle("DELETE /api/v1/boards/{id}", s.authed(s.deleteBoard))
+	mux.Handle("POST /api/v1/boards/{id}/lists", s.authed(s.createList))
+	mux.Handle("POST /api/v1/boards/{id}/labels", s.authed(s.createLabel))
+
+	mux.Handle("PATCH /api/v1/lists/{id}", s.authed(s.renameList))
+	mux.Handle("POST /api/v1/lists/{id}/move", s.authed(s.moveList))
+	mux.Handle("DELETE /api/v1/lists/{id}", s.authed(s.deleteList))
+
+	mux.Handle("POST /api/v1/lists/{id}/cards", s.authed(s.createCard))
+	mux.Handle("GET /api/v1/cards/{id}", s.authed(s.getCard))
+	mux.Handle("PATCH /api/v1/cards/{id}", s.authed(s.updateCard))
+	mux.Handle("POST /api/v1/cards/{id}/move", s.authed(s.moveCard))
+	mux.Handle("POST /api/v1/cards/{id}/done", s.authed(s.doneCard))
+	mux.Handle("POST /api/v1/cards/{id}/reopen", s.authed(s.reopenCard))
+	mux.Handle("DELETE /api/v1/cards/{id}", s.authed(s.deleteCard))
+	mux.Handle("POST /api/v1/cards/{id}/checklist", s.authed(s.addChecklistItem))
+
+	mux.Handle("PATCH /api/v1/labels/{id}", s.authed(s.updateLabel))
+	mux.Handle("DELETE /api/v1/labels/{id}", s.authed(s.deleteLabel))
+	mux.Handle("PATCH /api/v1/checklist/{id}", s.authed(s.updateChecklistItem))
+	mux.Handle("DELETE /api/v1/checklist/{id}", s.authed(s.deleteChecklistItem))
 }
 
 // authed wraps a handler that needs a signed-in user.

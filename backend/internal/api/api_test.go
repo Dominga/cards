@@ -98,18 +98,32 @@ func (e *env) call(method, path string, body any) reply {
 // raw sends a request with the given CSRF token (empty sends none).
 func (e *env) raw(method, path string, body any, csrf string) reply {
 	e.t.Helper()
+	res := doRequest(e.t, e.client, method, e.srv.URL+path, body, csrf)
+	return res.reply
+}
+
+// answer is what a request came back with; csrf is the token a sign-in handed out.
+type answer struct {
+	reply
+	csrf string
+}
+
+// doRequest sends a JSON request as the SPA does: with the cookies of the
+// client and the CSRF token of its session.
+func doRequest(t *testing.T, client *http.Client, method, url string, body any, csrf string) answer {
+	t.Helper()
 
 	var payload io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
-			e.t.Fatal(err)
+			t.Fatal(err)
 		}
 		payload = bytes.NewReader(encoded)
 	}
-	req, err := http.NewRequest(method, e.srv.URL+path, payload)
+	req, err := http.NewRequest(method, url, payload)
 	if err != nil {
-		e.t.Fatal(err)
+		t.Fatal(err)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -118,23 +132,24 @@ func (e *env) raw(method, path string, body any, csrf string) reply {
 		req.Header.Set("X-CSRF-Token", csrf)
 	}
 
-	res, err := e.client.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
-		e.t.Fatalf("%s %s: %v", method, path, err)
+		t.Fatalf("%s %s: %v", method, url, err)
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
-		e.t.Fatal(err)
+		t.Fatal(err)
 	}
 
 	out := map[string]any{}
 	if len(bytes.TrimSpace(data)) > 0 {
 		if err := json.Unmarshal(data, &out); err != nil {
-			e.t.Fatalf("%s %s: body is not JSON: %q", method, path, data)
+			t.Fatalf("%s %s: body is not JSON: %q", method, url, data)
 		}
 	}
-	return reply{status: res.StatusCode, body: out}
+	token, _ := out["csrf"].(string)
+	return answer{reply: reply{status: res.StatusCode, body: out}, csrf: token}
 }
 
 // setupAdmin creates the first admin through the setup endpoint and signs the client in.

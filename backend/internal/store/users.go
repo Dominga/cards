@@ -146,12 +146,41 @@ func (s *Store) SetPassword(ctx context.Context, userID int64, passwordHash, kee
 }
 
 // DeleteUser removes a user for good.
+//
+// A private board, card or event loses its members as users go. One that would
+// be left without a single member becomes visible to the whole family instead
+// of disappearing for everybody.
 func (s *Store) DeleteUser(ctx context.Context, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
+	tx, err := s.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	private := []struct{ table, members, column string }{
+		{"boards", "board_members", "board_id"},
+		{"cards", "card_members", "card_id"},
+		{"events", "event_members", "event_id"},
+	}
+	for _, p := range private {
+		if _, err := tx.ExecContext(ctx, `UPDATE `+p.table+` SET visibility = 'all'
+			WHERE visibility = 'members' AND NOT EXISTS
+			(SELECT 1 FROM `+p.members+` m WHERE m.`+p.column+` = `+p.table+`.id AND m.user_id <> ?)`, id); err != nil {
+			return fmt.Errorf("open what only %d could see: %w", id, err)
+		}
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
 	if err != nil {
 		return fmt.Errorf("delete user: %w", err)
 	}
-	return touched(res, "user", id)
+	if err := touched(res, "user", id); err != nil {
+		return err
+	}
+	// What each remaining user sees has changed.
+	if err := TouchSync(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // CountAdmins returns the number of active admins.

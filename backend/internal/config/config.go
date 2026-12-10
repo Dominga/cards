@@ -40,6 +40,8 @@ type Config struct {
 	MaxAttachmentBytes int64
 	// BackupKeep is how many daily backups to keep; zero disables automatic backups.
 	BackupKeep int
+	// SeedLang is the language of the sample content of development mode, "ru" or "en".
+	SeedLang string
 	// LogLevel is parsed by log/slog, LogFormat is "text" or "json".
 	LogLevel  string
 	LogFormat string
@@ -57,6 +59,7 @@ func Load() (Config, error) {
 		AllDayReminder:     env("CARDS_ALLDAY_REMINDER", "09:00"),
 		MaxAttachmentBytes: 25 << 20,
 		BackupKeep:         14,
+		SeedLang:           strings.ToLower(env("CARDS_SEED_LANG", "ru")),
 		LogLevel:           env("CARDS_LOG_LEVEL", "info"),
 		LogFormat:          strings.ToLower(env("CARDS_LOG_FORMAT", "text")),
 	}
@@ -99,6 +102,11 @@ func Load() (Config, error) {
 		errs = append(errs, errors.New("CARDS_BACKUP_KEEP must not be negative"))
 	} else {
 		cfg.BackupKeep = keep
+	}
+	switch cfg.SeedLang {
+	case "ru", "en":
+	default:
+		errs = append(errs, fmt.Errorf("CARDS_SEED_LANG must be ru or en, got %q", cfg.SeedLang))
 	}
 	switch cfg.LogFormat {
 	case "text", "json":
