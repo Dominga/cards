@@ -16,16 +16,19 @@ type Props = {
 
 /** A day, as YYYY-MM-DD. Choosing a day reports it. */
 export function DateField({ label, value, onChange, clearable = true, error }: Props) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <DatePickerInput
       label={label}
+      // The field is a button that says what day it holds; the name tells which day it is for.
+      aria-label={label}
       locale={i18n.language}
       valueFormat="D MMM YYYY"
       value={value || null}
       onChange={(next) => onChange(next ?? '')}
       error={error}
       clearable={clearable}
+      clearButtonProps={{ 'aria-label': t('common.clear') }}
       allowDeselect={false}
       // In its own layer, so that the calendar is not cut off by the window of the card.
       popoverProps={{ withinPortal: true, shadow: 'md', returnFocus: false }}
