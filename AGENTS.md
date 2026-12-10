@@ -156,8 +156,13 @@ npm run build
   host to the same state and leaves the environment file and the data alone.
   `./deploy.sh user@host` builds for the architecture of the server and swaps
   the files in one step, then waits for `/health`; `--dry-run` prints the steps
-  of the server. Both were tried on this machine in a user namespace, and the
-  site of nginx on the nginx of Debian unpacked without root.
+  of the server.
+- Both can be tried without a server, on a Debian machine. `install.sh` runs as
+  root in a user namespace (`unshare -rm`) with a temporary filesystem on
+  `/opt` and stand-ins for `systemctl` in the path. The site of nginx is read
+  from the nginx of Debian unpacked into a directory with `dpkg -x`, without
+  root; its relative `include`s resolve against the directory of the
+  configuration, and `nginx -t` binds the ports it listens on.
 - The settings of a server live in `cards.env` next to its binary. systemd
   reads the file for the service; a command run by hand (`cards backup`,
   `cards passwd`) reads it for what its environment does not carry, and so
