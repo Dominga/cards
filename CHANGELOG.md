@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-10
 
 ### Added
 
@@ -55,3 +55,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cards caldav-check` and `./dev.sh caldav-check`: the requests of a calendar
   application one after the other, each with the answer it needs.
 - A development server starts with a sample board and sample events.
+- Daily copies of the database: while the server runs, it copies the database
+  once a day into `backup/` inside its data directory and keeps the last
+  `CARDS_BACKUP_KEEP` copies, 14 by default. `cards backup` makes a copy by
+  hand. The files attached to cards are not part of these copies.
+- `infra/prod/install.sh` prepares a Debian host for Cards and brings it to
+  the same state when it runs again; `deploy.sh` builds for the architecture of
+  the server, puts the app and the binary in place in one step, restarts the
+  service and waits until it answers.
+- A server reads `cards.env` next to its binary for the settings its
+  environment does not carry, so `cards backup` and `cards passwd` run by hand
+  on the server find the database of the service.
+- Documents in Russian: the architecture, access and permissions, CalDAV, and
+  installation with updates.
+- Screenshots in both READMEs, in the language of each.
+- A workflow that runs `./check.sh` on GitHub on every push and pull request.
+
+### Changed
+
+- The board and the calendar load in pieces of their own, and the libraries
+  lie apart from the code of the app: the first load is smaller, and the piece
+  of a library stays in the cache of a phone between releases.
+
+### Known issues
+
+- The CalDAV feed is tried with the requests a calendar application sends
+  (`caldav-check`), but not on a real iPhone at the time of this release.
