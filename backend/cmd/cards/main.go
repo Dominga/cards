@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -16,6 +17,7 @@ import (
 
 	"cards/internal/app"
 	"cards/internal/auth"
+	"cards/internal/calcheck"
 	"cards/internal/config"
 	"cards/internal/store"
 )
@@ -51,6 +53,8 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return passwd(rest, stdin, stdout)
 	case "setup-token":
 		return setupToken(stdout)
+	case "caldav-check":
+		return caldavCheck(rest, stdin, stdout)
 	case "version", "-v", "--version":
 		fmt.Fprintf(stdout, "cards %s\n", version)
 		return nil
@@ -66,12 +70,14 @@ func usage(w io.Writer) {
 	fmt.Fprint(w, `Cards: family kanban board with a calendar and CalDAV for iPhone
 
 Usage:
-  cards serve        Run the server (configured by CARDS_* environment variables)
-  cards adduser      Create a user:  -name NAME [-display NAME] [-admin] -password-stdin | -password PASS
-  cards passwd       Set a password: -name NAME -password-stdin | -password PASS
-  cards setup-token  Print the one-time token that creates the first admin
-  cards version      Print the version
-  cards help         Show this message
+  cards serve         Run the server (configured by CARDS_* environment variables)
+  cards adduser       Create a user:  -name NAME [-display NAME] [-admin] -password-stdin | -password PASS
+  cards passwd        Set a password: -name NAME -password-stdin | -password PASS
+  cards setup-token   Print the one-time token that creates the first admin
+  cards caldav-check  Send the requests of a calendar application and report each answer:
+                       -url URL -name NAME [-password-stdin | -password PASS]
+  cards version       Print the version
+  cards help          Show this message
 
 The password may also come from the CARDS_PASSWORD environment variable.
 `)
@@ -106,6 +112,40 @@ func serve() error {
 	}
 	log.Info("server stopped")
 	return nil
+}
+
+// caldavCheck sends the requests a calendar application sends and says how
+// each was answered. It makes a board of its own on the server and removes it.
+func caldavCheck(args []string, stdin io.Reader, stdout io.Writer) error {
+	fs := flag.NewFlagSet("caldav-check", flag.ContinueOnError)
+	site := fs.String("url", "", "address of the app, e.g. https://cards.example.com")
+	account := fs.String("name", "", "user name")
+	password := fs.String("password", "", "password (prefer -password-stdin)")
+	passwordStdin := fs.Bool("password-stdin", false, "read the password from the first line of stdin")
+	if err := fs.Parse(args); err != nil {
+		return errUsage
+	}
+	secret := *password
+	switch {
+	case *passwordStdin:
+		line, _ := bufio.NewReader(stdin).ReadString('\n')
+		secret = strings.TrimRight(line, "\r\n")
+	case secret == "":
+		secret = os.Getenv("CARDS_PASSWORD")
+	}
+	address, err := url.Parse(*site)
+	if err != nil || address.Scheme == "" || address.Host == "" || *account == "" || secret == "" {
+		return errUsage
+	}
+	// Ctrl-C cancels the walk; the board of the check is still removed while
+	// the server answers.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err = calcheck.Run(ctx, calcheck.Options{URL: *site, Username: *account, Password: secret}, stdout)
+	if errors.Is(err, calcheck.ErrFailed) {
+		os.Exit(1)
+	}
+	return err
 }
 
 // userOptions are the flags shared by the user commands.

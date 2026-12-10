@@ -42,16 +42,36 @@ function forward(req: IncomingMessage, res: ServerResponse): void {
   req.pipe(upstream);
 }
 
-// iOS starts CalDAV discovery with PROPFIND on the site root. In development the
-// root belongs to the dev server, so WebDAV requests there are handed to the backend.
+// iOS starts CalDAV discovery with PROPFIND on the site root and asks OPTIONS
+// about the server. In development the root belongs to the dev server, so the
+// requests of a calendar application are handed to the backend.
+//
+// The CORS middleware of the dev server answers every OPTIONS itself and runs
+// before this one; it is asked below to pass them on instead. They are answered
+// here the way it would, with the headers it has set, except for the OPTIONS a
+// calendar application sends: a browser announces its own with a header.
 function davRootProxy(): Plugin {
   return {
     name: 'cards:dav-root-proxy',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url ?? '';
-        const atRoot = path === '/' || path.startsWith('/?');
-        if ((atRoot || path.startsWith('/.well-known/')) && DAV_METHODS.has(req.method ?? '')) {
+        const method = req.method ?? '';
+        const atCalDAV =
+          path === '/' ||
+          path.startsWith('/?') ||
+          path === '/caldav' ||
+          path.startsWith('/caldav/') ||
+          path.startsWith('/.well-known/');
+        if (method === 'OPTIONS') {
+          if (atCalDAV && !('access-control-request-method' in req.headers)) {
+            forward(req, res);
+          } else {
+            res.writeHead(204, { 'Content-Length': '0' }).end();
+          }
+          return;
+        }
+        if (atCalDAV && DAV_METHODS.has(method)) {
           forward(req, res);
           return;
         }
@@ -109,6 +129,7 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    cors: { preflightContinue: true },
     proxy: {
       '/api': { target: API_TARGET.origin, changeOrigin: true },
       '/caldav': { target: API_TARGET.origin, changeOrigin: true },

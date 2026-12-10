@@ -6,6 +6,7 @@
 #   ./dev.sh restart             Stop then start
 #   ./dev.sh status              Show what is running
 #   ./dev.sh logs [target]       Follow logs: backend | frontend (default: both)
+#   ./dev.sh caldav-check        Send the requests a calendar application sends and report each answer
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -157,8 +158,16 @@ case "$CMD" in
       *) tail -n 40 -f "$RUN/backend.log" "$RUN/frontend.log" ;;
     esac
     ;;
+  caldav-check)
+    load_env
+    # The administrator of development mode, unless other credentials are given.
+    (cd "$ROOT/backend" && go run ./cmd/cards caldav-check \
+      -url "$FRONTEND_URL" \
+      -name "${CARDS_CHECK_USER:-admin@cards.local}" \
+      -password "${CARDS_CHECK_PASSWORD:-Changeme123!}")
+    ;;
   *)
-    sed -n '2,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
