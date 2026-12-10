@@ -44,6 +44,7 @@ Modyanov). Keep it free of private facts:
 ./dev.sh down | restart | status | logs
 ./check.sh                        # everything CI runs: backend, frontend, secrets
 ./check.sh backend|frontend|secrets
+./dev.sh caldav-check            # the requests of a calendar application, step by step
 make build test lint              # the same steps one by one
 ```
 
@@ -101,10 +102,29 @@ npm run build
   browser, and the id of a removed file can be given to the next one. Whoever
   deletes cards asks the store for their stored names first and removes the
   files afterwards.
-- CalDAV: `/caldav/events/` is read-only (VEVENT: events and dated cards),
-  `/caldav/tasks/` accepts exactly one kind of write: a VTODO PUT that changes
-  the completion state. Everything else is refused with 403. Never answer a
-  DAV write with 500: iOS would show the edit as saved.
+- CalDAV (`internal/caldav` on top of `internal/ics`): a calendar application
+  starts at the root. `PROPFIND /` names the principal, and
+  `/.well-known/caldav` leads to `/caldav/` with 308. `/caldav/events/` is
+  read-only (VEVENT: events and open dated cards). `/caldav/tasks/` (VTODO:
+  cards with a due day, the open ones and those finished within the last 30
+  days, by the reminder scope of the user) takes exactly one kind of write, a
+  PUT whose VTODO changes the completion state. Any other change is refused
+  with 403.
+- A PUT that changes the completion is answered 204 with the ETag of the object
+  the server made. A PUT that changes nothing, or something the server does not
+  take (another name, another day), is answered 200 with the object as the
+  server keeps it and no ETag: the client reads the object again. A body that
+  says nothing about the completion says nothing: it never opens a card back.
+- Never answer a CalDAV write with a 5xx: a phone would show the change as
+  saved. `web.Unavailable` answers a failed request with 503 for a read and
+  403 for a change, on every path, Basic auth included, and `notBroken` turns
+  a panic in a handler into the same answer.
+- The root patterns of the mux are `OPTIONS /{$}` and `PROPFIND /{$}`: a
+  pattern for the whole subtree clashes with the well-known address, which
+  takes every method.
+- `getctag` is answered in the namespace the client asked in (Apple asks in
+  `http://calendarserver.org/ns/`). No `sync-token` is advertised: a client
+  that saw one would ask with `sync-collection`, which is refused.
 - Card due times travel as floating local time in VTODO; UTC makes iOS label
   them "(GMT)". Events use UTC instants, all-day items use `VALUE=DATE`.
 - Calendar: `GET /api/v1/calendar` answers what a span of days holds. An
@@ -177,6 +197,15 @@ npm run build
   that a style module is the later word wherever both set the same property of
   one element. A module rule of a single class does not beat a Mantine rule on
   its own.
+- A CalDAV test sends the bodies a phone sends and reads the answers by the
+  local names of the elements, whatever prefixes the client chose
+  (`internal/caldav`). `internal/calcheck` walks through the whole path against
+  `api.New` in one process; `./dev.sh caldav-check` does the same against the
+  running app through its address, with a board of its own that it removes.
+- The dev server of Vite answers every OPTIONS in its CORS middleware, before
+  any plugin. `cors.preflightContinue` makes it pass them on, and the DAV proxy
+  plugin answers them as it would, except the OPTIONS of a calendar application
+  at the CalDAV addresses, which go to the backend.
 - An image is made ready for the upload in the browser (`prepareImage`): scaled
   down to 2048 px on its longest side, and turned into JPEG where the format is
   not one every browser shows. What cannot be read there goes up as it is.

@@ -41,11 +41,26 @@ Requirements: Go 1.27 or newer, Node.js 22.12 or newer.
 ./dev.sh init      # once: data directory and .env from .env.example
 ./dev.sh up        # backend on http://localhost:8620, app on http://localhost:3000
 ./dev.sh down
+./dev.sh caldav-check   # the requests of a calendar application, step by step
 ./check.sh         # everything CI runs
 ```
 
 In development mode the server creates a dev admin (`admin@cards.local` /
 `Changeme123!`) and sample data. Never run development mode on a public host.
+
+## iPhone
+
+The Calendar and the Reminders of an iPhone read the board over CalDAV. The
+profile page of the app shows the address of the calendars together with the
+steps of the setup, which end with the name and the password of the account.
+Set `CARDS_PUBLIC_URL` in production: the address comes from it, and every
+object carries a link to its event or card.
+
+Events and open cards with dates appear in Calendar, cards with a due date in
+Reminders. The phone changes one thing: a reminder ticked there marks the card
+done, and unticking it opens the card back. Anything else the phone sends is
+answered, but the board keeps its own version. A phone picks up changes on its
+own schedule and whenever Calendar or Reminders is opened.
 
 ## Production
 
@@ -63,7 +78,7 @@ Every setting is an environment variable:
 | `CARDS_ENV` | `development` | `production` turns off dev seeds and secures cookies |
 | `CARDS_ADDR` | `127.0.0.1:8620` | Listen address |
 | `CARDS_DATA_DIR` | `./data` | SQLite database and uploaded files |
-| `CARDS_PUBLIC_URL` | empty | Public address, e.g. `https://cards.example.com` |
+| `CARDS_PUBLIC_URL` | empty | Public address, e.g. `https://cards.example.com`; it gives the CalDAV address and the links inside the objects |
 | `CARDS_SESSION_TTL` | `336h` | Session lifetime without activity |
 | `CARDS_ALLDAY_REMINDER` | `09:00` | Reminder time for cards that have a date but no time |
 | `CARDS_MAX_ATTACHMENT_MB` | `25` | Upload limit per file |

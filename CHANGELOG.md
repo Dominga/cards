@@ -47,4 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the card, anything else is a download. An image with a side longer than
   2048 px is scaled down in the browser before it goes up, which also turns a
   HEIC photo from an iPhone into a JPEG on the phones that can read it.
+- iPhone over CalDAV: events and open cards with dates appear in Calendar, and
+  cards with a due date in Reminders, each account seeing what it may. A
+  reminder ticked on the phone marks the card done, and unticking it opens the
+  card back; anything else the phone sends is answered but not taken. The
+  profile page shows the address of the calendars and the steps of the setup.
+- `cards caldav-check` and `./dev.sh caldav-check`: the requests of a calendar
+  application one after the other, each with the answer it needs.
 - A development server starts with a sample board and sample events.
