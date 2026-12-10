@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its clocks the same way, the changes near now where they do not. A calendar
   tells its zone in `calendar-timezone`, as an iPhone asks for it. Without a
   zone everything travels as before, a local time that names no zone.
+- Any card can stand in Reminders of the iPhone, with a due date or without:
+  a switch in the window of the card, “In Reminders on the iPhone”, and a
+  badge on the card of the board. Such a card reaches everybody who sees it,
+  whatever the scope of their reminders says, so that the one who turned the
+  switch on gets it for sure; without a due date it is a task with no date and
+  no alarm. A card with a due date goes to Reminders by the scope as before,
+  and the switch of such a card says so while it is off.
 
 ### Fixed
 

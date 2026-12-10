@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Center, Grid, Group, Loader, Menu, Modal, SegmentedControl, Select, Stack, Text, Textarea } from '@mantine/core';
+import { ActionIcon, Alert, Button, Center, Grid, Group, Loader, Menu, Modal, SegmentedControl, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconArrowBackUp, IconCheck, IconDots, IconTrash, IconX } from '@tabler/icons-react';
@@ -275,6 +275,17 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
               {card.due_date && (
                 <TimeField label={t('card.time')} value={card.due_time} onChange={(due_time) => save({ due_time })} />
               )}
+              {/* A card with a day is among the reminders by it already: the switch says why it is off. */}
+              <Switch
+                size="sm"
+                label={t('card.reminders.label')}
+                // The whole body of a switch is its label, the description inside it: the input is named by its label alone.
+                aria-label={t('card.reminders.label')}
+                description={card.in_reminders || !card.due_date ? t('card.reminders.hint') : t('card.reminders.byDate')}
+                checked={card.in_reminders}
+                disabled={done || update.isPending}
+                onChange={(event) => save({ in_reminders: event.currentTarget.checked })}
+              />
               <RepeatControl card={card} disabled={done || update.isPending} save={save} />
             </Stack>
           </Grid.Col>

@@ -98,6 +98,55 @@ describe('board page', () => {
     expect(within(dialog).getByRole('combobox', { name: 'Список' })).toBeDisabled();
   });
 
+  it('puts a card without a day among the reminders, and takes it out again', async () => {
+    // The window shows the card as the server keeps it: it answers every change with the card.
+    let current: Card = fullCard;
+    const fetchMock = stubApi((path, init) => {
+      if (path === '/api/v1/cards/1') {
+        if (init.method === 'PATCH') current = { ...current, ...JSON.parse(init.body as string) };
+        return Response.json(current);
+      }
+      return Response.json(path === '/api/v1/boards/1' ? detail : {});
+    });
+    render(<App router={createTestRouter('/boards/1')} queryClient={new QueryClient()} />);
+    const dialog = await openCard();
+
+    // A card without a day is told what the switch does.
+    const toggle = await within(dialog).findByRole('switch', { name: 'В Напоминаниях на iPhone' });
+    expect(toggle).not.toBeChecked();
+    expect(within(dialog).getByText('Карточка будет в Напоминаниях у всех, кто её видит, — даже без срока.')).toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle).toBeChecked());
+    let [path, init] = writes(fetchMock)[0];
+    expect([path, init.method, init.body]).toEqual(['/api/v1/cards/1', 'PATCH', JSON.stringify({ in_reminders: true, version: 1 })]);
+
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(writes(fetchMock)).toHaveLength(2);
+    [path, init] = writes(fetchMock)[1];
+    expect([path, init.method, init.body]).toEqual(['/api/v1/cards/1', 'PATCH', JSON.stringify({ in_reminders: false, version: 1 })]);
+  });
+
+  it('says why a card with a day is among the reminders with the switch off', async () => {
+    renderBoard({ ...fullCard, due_date: '2026-12-12' });
+    await userEvent.click(await screen.findByText('Карточка 1'));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).getByRole('switch', { name: 'В Напоминаниях на iPhone' })).not.toBeChecked();
+    expect(await within(dialog).findByText('Карточка со сроком и так в Напоминаниях — по настройке «Показывать в Напоминаниях» в профиле.')).toBeInTheDocument();
+  });
+
+  it('marks a card that stands among the reminders on the board', async () => {
+    const lists = detail.lists.map((list, at) => (at === 0 ? { ...list, cards: [{ ...list.cards[0], in_reminders: true }, ...list.cards.slice(1)] } : list));
+    stubApi((path) => Response.json(path === '/api/v1/boards/1' ? { ...detail, lists } : path === '/api/v1/cards/1' ? fullCard : {}));
+    render(<App router={createTestRouter('/boards/1')} queryClient={new QueryClient()} />);
+
+    // One card of the board stands among the reminders, and it is the one that says so.
+    expect(await screen.findByRole('img', { name: 'В Напоминаниях' })).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: 'В Напоминаниях' })).toHaveLength(1);
+  });
+
   it('refuses to take the last member off a private card without asking the server', async () => {
     const privateCard: Card = { ...fullCard, visibility: 'members' };
     const fetchMock = renderBoard(privateCard);

@@ -83,6 +83,8 @@ export type Card = {
   due_time: string;
   /** How the card repeats, as the server keeps it (FREQ=WEEKLY); empty when it does not. */
   recurrence: string;
+  /** The card stands among the reminders of a calendar whatever day it has. */
+  in_reminders: boolean;
   /** Set while the card is completed. */
   done_at?: string;
   created_at: string;
@@ -198,6 +200,7 @@ export type CardChanges = {
   due_time?: string;
   /** A repeating card needs a date. */
   recurrence?: string;
+  in_reminders?: boolean;
   label_ids?: number[];
   member_ids?: number[];
   version?: number;

@@ -133,12 +133,15 @@ type check struct {
 	// the addresses of its card and its event on the calendars.
 	board int64
 	// cardID is the card of the check on the board; task is its address among
-	// the reminders, onCalendar the same card on the calendar; eventID is the
-	// event of the check, which stands on its own and so goes away on its own,
-	// and event is its address.
+	// the reminders, onCalendar the same card on the calendar. ideaID is a card
+	// of the board without a day that stands among the reminders, and idea its
+	// address there. eventID is the event of the check, which stands on its own
+	// and so goes away on its own, and event is its address.
 	cardID     int64
+	ideaID     int64
 	eventID    int64
 	task       string
+	idea       string
 	onCalendar string
 	event      string
 	title      string
@@ -202,9 +205,16 @@ func (c *check) walk(ctx context.Context) error {
 	c.step(res.status == http.StatusMultiStatus && hasEvent && hasCard, "REPORT "+eventsPath,
 		"status %d, the event is there: %v, the card is there: %v", res.status, hasEvent, hasCard)
 	res = c.dav(ctx, "REPORT", tasksPath, askSpan(ics.KindTask, "", ""), "Depth: 1")
-	inReminders := listed(c.xml(res), c.task)
+	root = c.xml(res)
+	inReminders, hasIdea := listed(root, c.task), listed(root, c.idea)
 	c.step(res.status == http.StatusMultiStatus && inReminders, "REPORT "+tasksPath,
 		"status %d, the card is there: %v", res.status, inReminders)
+	// A card without a day stands among the reminders when it was put there.
+	c.step(res.status == http.StatusMultiStatus && hasIdea, "a card without a day among the reminders",
+		"status %d, it is there: %v", res.status, hasIdea)
+	thought := c.dav(ctx, http.MethodGet, c.idea, "")
+	c.step(thought.status == http.StatusOK && strings.Contains(thought.body, "BEGIN:VTODO") && !strings.Contains(thought.body, "\r\nDUE"),
+		"GET "+c.idea, "status %d, a task with nothing due: %v", thought.status, !strings.Contains(thought.body, "\r\nDUE"))
 
 	// A task is read with the etag of its body.
 	kept := c.dav(ctx, http.MethodGet, c.task, "")
@@ -218,7 +228,7 @@ func (c *check) walk(ctx context.Context) error {
 	// Ticked on the phone: the task comes back completed...
 	res = c.dav(ctx, http.MethodPut, c.task, sent(kept.body, "COMPLETED"),
 		"If-Match: "+etag, "Content-Type: "+calendarType)
-	done, err := c.cardIsDone(ctx)
+	done, err := c.cardIsDone(ctx, c.cardID)
 	c.step(err == nil && done && res.status == http.StatusNoContent && res.header.Get("ETag") != "" && res.header.Get("ETag") != etag,
 		"PUT STATUS:COMPLETED", "status %d, on the board the card is done: %v (%v)", res.status, done, err)
 	finished := res.header.Get("ETag")
@@ -238,9 +248,21 @@ func (c *check) walk(ctx context.Context) error {
 
 	// Unticked: the task is back on the board.
 	res = c.dav(ctx, http.MethodPut, c.task, sent(kept.body, "NEEDS-ACTION"), "If-Match: "+finished)
-	done, err = c.cardIsDone(ctx)
+	done, err = c.cardIsDone(ctx, c.cardID)
 	c.step(err == nil && !done && res.status == http.StatusNoContent,
 		"PUT STATUS:NEEDS-ACTION", "status %d, on the board the card is done: %v (%v)", res.status, done, err)
+
+	// A card without a day is ticked the same way, and comes back the same way.
+	res = c.dav(ctx, http.MethodPut, c.idea, sent(thought.body, "COMPLETED"), "If-Match: "+thought.header.Get("ETag"),
+		"Content-Type: "+calendarType)
+	done, err = c.cardIsDone(ctx, c.ideaID)
+	c.step(err == nil && done && res.status == http.StatusNoContent && res.header.Get("ETag") != "",
+		"PUT STATUS:COMPLETED to the card without a day", "status %d, on the board the card is done: %v (%v)", res.status, done, err)
+	res = c.dav(ctx, http.MethodPut, c.idea, sent(thought.body, "NEEDS-ACTION"), "If-Match: "+res.header.Get("ETag"),
+		"Content-Type: "+calendarType)
+	done, err = c.cardIsDone(ctx, c.ideaID)
+	c.step(err == nil && !done && res.status == http.StatusNoContent,
+		"PUT STATUS:NEEDS-ACTION to the card without a day", "status %d, on the board the card is done: %v (%v)", res.status, done, err)
 
 	// Another change is answered with success and with the object as the server
 	// keeps it, and is not taken.
@@ -389,27 +411,29 @@ func (c *check) signIn(ctx context.Context) error {
 	return nil
 }
 
-// makeBoard makes a board with a dated card and an event on it, through the
-// app. The board is remembered as soon as it exists, so that it goes away
-// whatever happens next.
+// makeBoard makes a board with a dated card, a card without a day that stands
+// among the reminders, and an event, through the app. The board is remembered
+// as soon as it exists, so that it goes away whatever happens next.
 func (c *check) makeBoard(ctx context.Context) error {
 	type identified struct {
 		ID int64 `json:"id"`
 	}
-	var board, list, card, event identified
+	var board, list, card, idea, event identified
 	c.title = "CalDAV check: pay the bill"
 	// The event is a while from now: it is on the calendar for a day either way.
 	start := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
 	steps := []struct {
 		path func() string
-		body map[string]string
+		body map[string]any
 		out  *identified
 	}{
-		{func() string { return "/api/v1/boards" }, map[string]string{"name": boardName}, &board},
-		{func() string { return fmt.Sprintf("/api/v1/boards/%d/lists", board.ID) }, map[string]string{"name": "Check"}, &list},
+		{func() string { return "/api/v1/boards" }, map[string]any{"name": boardName}, &board},
+		{func() string { return fmt.Sprintf("/api/v1/boards/%d/lists", board.ID) }, map[string]any{"name": "Check"}, &list},
 		{func() string { return fmt.Sprintf("/api/v1/lists/%d/cards", list.ID) },
-			map[string]string{"title": c.title, "due_date": time.Now().Format("2006-01-02")}, &card},
-		{func() string { return "/api/v1/events" }, map[string]string{
+			map[string]any{"title": c.title, "due_date": time.Now().Format("2006-01-02")}, &card},
+		{func() string { return fmt.Sprintf("/api/v1/lists/%d/cards", list.ID) },
+			map[string]any{"title": "CalDAV check: think it over", "in_reminders": true}, &idea},
+		{func() string { return "/api/v1/events" }, map[string]any{
 			"title":    "CalDAV check: meeting",
 			"start_at": start.Format(time.RFC3339),
 			"end_at":   start.Add(time.Hour).Format(time.RFC3339),
@@ -425,8 +449,9 @@ func (c *check) makeBoard(ctx context.Context) error {
 			return fmt.Errorf("could not fill the board of the check: %w", err)
 		}
 	}
-	c.board, c.cardID, c.eventID = board.ID, card.ID, event.ID
+	c.board, c.cardID, c.ideaID, c.eventID = board.ID, card.ID, idea.ID, event.ID
 	c.task = tasksPath + ics.Resource(ics.CardUID(card.ID))
+	c.idea = tasksPath + ics.Resource(ics.CardUID(idea.ID))
 	c.onCalendar = eventsPath + ics.Resource(ics.CardUID(card.ID))
 	c.event = eventsPath + ics.Resource(ics.EventUID(event.ID))
 	return nil
@@ -461,21 +486,21 @@ type card struct {
 	DoneAt string `json:"done_at"`
 }
 
-// readCard reads the card of the check through the app: what the phone did
-// must have reached the board.
-func (c *check) readCard(ctx context.Context) (card, error) {
+// readCard reads a card of the check through the app: what the phone did must
+// have reached the board.
+func (c *check) readCard(ctx context.Context, id int64) (card, error) {
 	var got card
-	err := c.call(ctx, http.MethodGet, fmt.Sprintf("/api/v1/cards/%d", c.cardID), nil, &got)
+	err := c.call(ctx, http.MethodGet, fmt.Sprintf("/api/v1/cards/%d", id), nil, &got)
 	return got, err
 }
 
-func (c *check) cardIsDone(ctx context.Context) (bool, error) {
-	got, err := c.readCard(ctx)
+func (c *check) cardIsDone(ctx context.Context, id int64) (bool, error) {
+	got, err := c.readCard(ctx, id)
 	return got.DoneAt != "", err
 }
 
 func (c *check) cardTitle(ctx context.Context) (string, error) {
-	got, err := c.readCard(ctx)
+	got, err := c.readCard(ctx, c.cardID)
 	return got.Title, err
 }
 

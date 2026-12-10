@@ -112,11 +112,12 @@ npm run build
   `MONTHLY` or `YEARLY`, an `INTERVAL`, and `BYDAY` for a weekly one); nothing
   else is accepted (`internal/recur`), and a repeating card needs a date.
   Completing it makes a copy for the next time: the first day of the rule after
-  both the due day and today, with the same texts, labels, members and an
-  unticked checklist, at the end of the list. `cards.source_id` points from the
-  copy to its origin, so that reopening the origin takes the copy away unless
-  it was completed meanwhile. Every card of a series is its own task: no RRULE
-  leaves the server. Today is counted in the zone of the user who completes the card.
+  both the due day and today, with the same texts, labels, members, the switch
+  for Reminders and an unticked checklist, at the end of the list.
+  `cards.source_id` points from the copy to its origin, so that reopening the
+  origin takes the copy away unless it was completed meanwhile. Every card of
+  a series is its own task: no RRULE leaves the server. Today is counted in
+  the zone of the user who completes the card.
 - Uploaded files live in `CARDS_DATA_DIR/files/` under a random name and are
   served by the Go server alone, after the visibility check of their card.
   Only JPEG, PNG, GIF and WebP are shown inline; everything else is sent as a
@@ -129,10 +130,13 @@ npm run build
   starts at the root. `PROPFIND /` names the principal, and
   `/.well-known/caldav` leads to `/caldav/` with 308. `/caldav/events/` is
   read-only (VEVENT: events and open dated cards). `/caldav/tasks/` (VTODO:
-  cards with a due day, the open ones and those finished within the last 30
-  days, by the reminder scope of the user) takes exactly one kind of write, a
-  PUT whose VTODO changes the completion state. Any other change is refused
-  with 403, a PROPPATCH property by property (below).
+  cards with a due day by the reminder scope of the user, and the cards
+  switched on for Reminders in the window of the card, `cards.in_reminders`,
+  for everybody who sees them whatever that scope says; the open ones and
+  those finished within the last 30 days) takes exactly one kind of write, a
+  PUT whose VTODO changes the completion state. A card without a due day is a
+  task without `DUE` and without an alarm, and never on the calendar. Any
+  other change is refused with 403, a PROPPATCH property by property (below).
 - A PUT that changes the completion is answered 204 with the ETag of the object
   the server made. A PUT that changes nothing, or something the server does not
   take (another name, another day), is answered 200 with the object as the

@@ -325,6 +325,27 @@ func indexOf(all []string, line string) int {
 	return -1
 }
 
+func TestATaskWithNothingDue(t *testing.T) {
+	idea := &store.Card{ID: 11, BoardID: 1, Title: "Придумать подарок", CreatedAt: created}
+	o := CardTask(idea, Style{Morning: "09:00", Zone: mustZone(t, "Europe/Moscow")})
+	has(t, o.Data, "BEGIN:VTODO", "UID:card-11@cards", "SUMMARY:Придумать подарок", "STATUS:NEEDS-ACTION", "PERCENT-COMPLETE:0", "END:VTODO")
+	// Nothing is due and nothing rings: the zone is not named either.
+	hasNot(t, o.Data, "DUE")
+	hasNot(t, o.Data, "BEGIN:VALARM")
+	hasNot(t, o.Data, "BEGIN:VTIMEZONE")
+	if o.Start != (time.Time{}) {
+		t.Errorf("a task with nothing due starts at %s", o.Start)
+	}
+	// Completed, it says so.
+	done := CardTask(&store.Card{ID: 11, BoardID: 1, Title: "Придумать подарок", DoneAt: created, CreatedAt: created}, plain)
+	has(t, done.Data, "STATUS:COMPLETED", "PERCENT-COMPLETE:100", "COMPLETED:20261201T080000Z")
+	hasNot(t, done.Data, "DUE")
+	// A client reads it back as a task that is not completed.
+	if task, err := ReadTask(o.Data); err != nil || task.UID != "card-11@cards" || task.Done {
+		t.Errorf("a task with nothing due reads back as %+v, %v", task, err)
+	}
+}
+
 func TestACardInTheZoneOfTheAccount(t *testing.T) {
 	berlin := mustZone(t, "Europe/Berlin")
 	card := &store.Card{ID: 5, BoardID: 1, Title: "Оплатить", DueDate: "2026-12-12", DueTime: "18:00", CreatedAt: created}

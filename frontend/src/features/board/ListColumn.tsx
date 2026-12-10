@@ -9,6 +9,7 @@ import { useCreateCard, useDeleteList, useRenameList } from '@/shared/api/boardQ
 import type { BoardList, Card } from '@/shared/api/types';
 import { Confirm } from '@/shared/components/Confirm';
 import { DueBadge } from '@/shared/components/DueBadge';
+import { ReminderBadge } from '@/shared/components/ReminderBadge';
 import { MemberAvatars } from '@/shared/components/MemberAvatars';
 import { RepeatBadge } from '@/shared/components/RepeatBadge';
 import { reportError } from '@/shared/lib/report';
@@ -187,11 +188,12 @@ function CardItem({ card, index }: { card: Card; index: number }) {
           <Text size="sm" lh={1.35} style={{ overflowWrap: 'anywhere' }}>
             {card.title}
           </Text>
-          {(card.due_date || card.recurrence || card.checklist_total > 0 || card.attachment_count > 0 || card.members.length > 0) && (
+          {(card.due_date || card.recurrence || card.in_reminders || card.checklist_total > 0 || card.attachment_count > 0 || card.members.length > 0) && (
             <Group gap={6} mt={8} justify="space-between" wrap="nowrap">
               <Group gap={6} wrap="nowrap">
                 {card.recurrence && <RepeatBadge rule={card.recurrence} />}
                 {card.due_date && <DueBadge date={card.due_date} time={card.due_time || undefined} />}
+                {card.in_reminders && <ReminderBadge />}
                 {card.checklist_total > 0 && (
                   <Badge variant="light" color="gray" leftSection={<IconListCheck size={12} />} styles={{ root: { textTransform: 'none' } }}>
                     {card.checklist_done}/{card.checklist_total}

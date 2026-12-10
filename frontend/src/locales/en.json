@@ -89,7 +89,7 @@
     "timeZoneNotFound": "Nothing found",
     "iphone": {
       "title": "iPhone: Calendar and Reminders",
-      "about": "Events and dated cards appear in Calendar, and cards with a due date in Reminders. Ticking a reminder marks the card done on the board; everything else the phone only reads.",
+      "about": "Events and dated cards appear in Calendar. Cards with a due date go to Reminders, and so does any card switched on for it in its window. Ticking a reminder marks the card done on the board; everything else the phone only reads.",
       "address": "CalDAV address",
       "copy": "Copy",
       "copied": "Copied",
@@ -195,6 +195,12 @@
       "order": "The card cannot be due before it starts."
     },
     "doneRepeat": "The next card is on the board already.",
+  "reminders": {
+   "label": "In Reminders on the iPhone",
+   "hint": "The card will be in Reminders for everybody who sees it, even without a due date.",
+   "byDate": "A card with a due date is in Reminders as it is, by the setting “Show in Reminders” in the profile.",
+   "badge": "In Reminders"
+  },
   "repeat": {
    "label": "Repeats",
    "none": "Does not repeat",

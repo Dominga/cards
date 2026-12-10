@@ -51,6 +51,8 @@ type cardJSON struct {
 	DueTime     string `json:"due_time"`
 	// Recurrence is the rule the card repeats by, "" when it does not.
 	Recurrence string `json:"recurrence"`
+	// InReminders keeps the card among the reminders of a calendar client whatever day it has.
+	InReminders bool `json:"in_reminders"`
 	// DoneAt is set while the card is completed.
 	DoneAt    string `json:"done_at,omitempty"`
 	CreatedAt string `json:"created_at"`
@@ -77,6 +79,7 @@ type cardChanges struct {
 	DueDate     *string  `json:"due_date"`
 	DueTime     *string  `json:"due_time"`
 	Recurrence  *string  `json:"recurrence"`
+	InReminders *bool    `json:"in_reminders"`
 	LabelIDs    *[]int64 `json:"label_ids"`
 	MemberIDs   *[]int64 `json:"member_ids"`
 	Version     *int     `json:"version"`
@@ -203,6 +206,9 @@ func (s *Server) cardPatch(w http.ResponseWriter, r *http.Request, card *store.C
 		}
 		next.Recurrence, ch.Recurrence = rule, &rule
 	}
+	if req.InReminders != nil {
+		next.InReminders, ch.InReminders = *req.InReminders, req.InReminders
+	}
 	// The days of a repeating card count from a day it has.
 	if next.Recurrence != "" && next.StartDate == "" && next.DueDate == "" {
 		web.Error(w, http.StatusBadRequest, "needs_date", "A repeating card needs a date.")
@@ -295,6 +301,7 @@ func (s *Server) createCard(w http.ResponseWriter, r *http.Request) {
 		DueDate:     deref(ch.DueDate),
 		DueTime:     deref(ch.DueTime),
 		Recurrence:  deref(ch.Recurrence),
+		InReminders: ch.InReminders != nil && *ch.InReminders,
 		CreatedBy:   me,
 	}
 	if ch.Visibility != nil {

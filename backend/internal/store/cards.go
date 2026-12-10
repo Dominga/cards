@@ -37,6 +37,9 @@ type Card struct {
 	DueDate     string
 	DueTime     string
 	Recurrence  string
+	// InReminders keeps the card among the reminders of a calendar client
+	// whatever day it has, and whatever reminders a user asked to see.
+	InReminders bool
 	// DoneAt is set while the card is done. PrevListID is the list it was done
 	// in, 0 once that list is gone.
 	DoneAt     string
@@ -83,7 +86,7 @@ func (i *ChecklistItem) Done() bool { return i.DoneAt != "" }
 
 const cardColumns = `c.id, c.board_id, c.list_id, c.title, c.description, c.position, c.visibility,
 	COALESCE(c.start_date, ''), COALESCE(c.start_time, ''), COALESCE(c.due_date, ''), COALESCE(c.due_time, ''),
-	COALESCE(c.recurrence, ''), COALESCE(c.done_at, ''), COALESCE(c.prev_list_id, 0), COALESCE(c.created_by, 0),
+	COALESCE(c.recurrence, ''), c.in_reminders, COALESCE(c.done_at, ''), COALESCE(c.prev_list_id, 0), COALESCE(c.created_by, 0),
 	c.created_at, c.updated_at, c.version,
 	(SELECT count(*) FROM checklist_items i WHERE i.card_id = c.id),
 	(SELECT count(*) FROM checklist_items i WHERE i.card_id = c.id AND i.done_at IS NOT NULL),
@@ -102,7 +105,7 @@ const cardFrom = ` FROM cards c JOIN boards b ON b.id = c.board_id`
 func scanCard(row interface{ Scan(dest ...any) error }) (*Card, error) {
 	var c Card
 	err := row.Scan(&c.ID, &c.BoardID, &c.ListID, &c.Title, &c.Description, &c.Position, &c.Visibility,
-		&c.StartDate, &c.StartTime, &c.DueDate, &c.DueTime, &c.Recurrence, &c.DoneAt, &c.PrevListID,
+		&c.StartDate, &c.StartTime, &c.DueDate, &c.DueTime, &c.Recurrence, &c.InReminders, &c.DoneAt, &c.PrevListID,
 		&c.CreatedBy, &c.CreatedAt, &c.UpdatedAt, &c.Version, &c.ChecklistTotal, &c.ChecklistDone,
 		&c.AttachmentCount)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -234,16 +237,23 @@ func (s *Store) DatedCards(ctx context.Context, userID int64, fromDate, toDate s
 	return cards, nil
 }
 
-// TaskCards returns the cards with a due day that the user may see: the open
-// ones, and those completed no earlier than doneSince, so that a calendar
-// client can show them completed for a while. With the scope mine, only the
-// cards the user is a member of count.
+// aTask is what makes a card a task for a calendar client: a day it is due
+// by, among the reminders the user asked to see, or the word that it stands
+// among them whatever day it has. It takes the scope and the user id once.
+const aTask = `(c.in_reminders != 0 OR (COALESCE(c.due_date, '') != '' AND
+	(? = '` + ScopeAll + `' OR EXISTS (SELECT 1 FROM card_members m WHERE m.card_id = c.id AND m.user_id = ?))))`
+
+// TaskCards returns the cards that are tasks for a calendar client, of those
+// the user may see: the open ones, and those completed no earlier than
+// doneSince, so that a client can show them completed for a while. A card with
+// a due day is one by the scope of the user: all, or only the cards they are a
+// member of. A card that stands among the reminders is one for everybody.
 func (s *Store) TaskCards(ctx context.Context, userID int64, scope, doneSince string) ([]*Card, error) {
+	// A card without a day to be due stands after the ones that have one.
 	rows, err := s.db.QueryContext(ctx, `SELECT `+cardColumns+cardFrom+`
-		WHERE COALESCE(c.due_date, '') != '' AND (c.done_at IS NULL OR c.done_at >= ?)
-			AND (? = '`+ScopeAll+`' OR EXISTS (SELECT 1 FROM card_members m WHERE m.card_id = c.id AND m.user_id = ?))
+		WHERE (c.done_at IS NULL OR c.done_at >= ?) AND `+aTask+`
 			AND `+cardVisible+`
-		ORDER BY c.due_date, c.due_time, c.id`,
+		ORDER BY COALESCE(c.due_date, '') = '', c.due_date, c.due_time, c.id`,
 		doneSince, scope, userID, userID, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)
@@ -332,11 +342,11 @@ func (s *Store) CreateCard(ctx context.Context, c *Card, labelIDs, memberIDs []i
 	now := Now()
 	res, err := tx.ExecContext(ctx, `INSERT INTO cards
 		(board_id, list_id, title, description, position, visibility, start_date, start_time, due_date, due_time,
-			recurrence, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			recurrence, in_reminders, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		c.BoardID, c.ListID, c.Title, c.Description, position, c.Visibility,
 		nullableText(c.StartDate), nullableText(c.StartTime), nullableText(c.DueDate), nullableText(c.DueTime),
-		nullableText(c.Recurrence), nullableID(c.CreatedBy), now, now)
+		nullableText(c.Recurrence), c.InReminders, nullableID(c.CreatedBy), now, now)
 	if err != nil {
 		return fmt.Errorf("create card: %w", err)
 	}
@@ -390,6 +400,9 @@ type CardChanges struct {
 	DueTime     *string
 	// Recurrence is the rule the card repeats by, "" for none.
 	Recurrence *string
+	// InReminders keeps the card among the reminders of a calendar client
+	// whatever day it has.
+	InReminders *bool
 	// Labels and Members replace the whole list when given.
 	Labels  *[]int64
 	Members *[]int64
@@ -432,6 +445,10 @@ func (s *Store) UpdateCard(ctx context.Context, id int64, ch CardChanges) error 
 	set("due_date", ch.DueDate)
 	set("due_time", ch.DueTime)
 	set("recurrence", ch.Recurrence)
+	if ch.InReminders != nil {
+		sets = append(sets, `in_reminders = ?`)
+		args = append(args, *ch.InReminders)
+	}
 	if len(sets) > 0 {
 		sets = append(sets, `updated_at = ?`, `version = version + 1`)
 		args = append(args, Now(), id)
@@ -589,9 +606,9 @@ func repeatCard(ctx context.Context, tx *sql.Tx, id, by int64) error {
 	var c Card
 	err := tx.QueryRowContext(ctx, `SELECT board_id, list_id, title, description, visibility,
 		COALESCE(start_date, ''), COALESCE(start_time, ''), COALESCE(due_date, ''), COALESCE(due_time, ''),
-		COALESCE(recurrence, '') FROM cards WHERE id = ?`, id).
+		COALESCE(recurrence, ''), in_reminders FROM cards WHERE id = ?`, id).
 		Scan(&c.BoardID, &c.ListID, &c.Title, &c.Description, &c.Visibility,
-			&c.StartDate, &c.StartTime, &c.DueDate, &c.DueTime, &c.Recurrence)
+			&c.StartDate, &c.StartTime, &c.DueDate, &c.DueTime, &c.Recurrence, &c.InReminders)
 	if err != nil {
 		return fmt.Errorf("read card %d: %w", id, err)
 	}
@@ -636,11 +653,11 @@ func repeatCard(ctx context.Context, tx *sql.Tx, id, by int64) error {
 	now := Now()
 	res, err := tx.ExecContext(ctx, `INSERT INTO cards
 		(board_id, list_id, title, description, position, visibility, start_date, start_time, due_date, due_time,
-			recurrence, source_id, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			recurrence, in_reminders, source_id, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		c.BoardID, c.ListID, c.Title, c.Description, position, c.Visibility,
 		moved(c.StartDate), nullableText(c.StartTime), moved(c.DueDate), nullableText(c.DueTime),
-		c.Recurrence, id, nullableID(by), now, now)
+		c.Recurrence, c.InReminders, id, nullableID(by), now, now)
 	if err != nil {
 		return fmt.Errorf("repeat card: %w", err)
 	}

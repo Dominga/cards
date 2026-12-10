@@ -20,6 +20,7 @@ export function card(id: number, list_id: number): Card {
     due_date: '',
     due_time: '',
     recurrence: '',
+    in_reminders: false,
     created_at: now,
     updated_at: now,
     version: 1,

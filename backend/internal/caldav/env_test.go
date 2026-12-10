@@ -450,7 +450,13 @@ func (e *env) happening(ev *store.Event) string { return ics.EventUID(ev.ID) }
 // fresh reads a card of the family as it is kept now.
 func (e *env) fresh(name string) *store.Card {
 	e.t.Helper()
-	card, err := e.store.CardByID(e.t.Context(), e.cards[name].ID, e.lex.ID)
+	return e.freshCard(e.cards[name].ID)
+}
+
+// freshCard reads a card by its id as Lex is allowed to see it.
+func (e *env) freshCard(id int64) *store.Card {
+	e.t.Helper()
+	card, err := e.store.CardByID(e.t.Context(), id, e.lex.ID)
 	if err != nil {
 		e.t.Fatal(err)
 	}

@@ -113,6 +113,7 @@ func toCardJSON(c *store.Card, users userIndex) cardJSON {
 		DueDate:         c.DueDate,
 		DueTime:         c.DueTime,
 		Recurrence:      c.Recurrence,
+		InReminders:     c.InReminders,
 		DoneAt:          c.DoneAt,
 		CreatedAt:       c.CreatedAt,
 		UpdatedAt:       c.UpdatedAt,

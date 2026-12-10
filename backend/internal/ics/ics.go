@@ -215,16 +215,17 @@ func CardEvent(c *store.Card, st Style) *Object {
 	return w.object(CardUID(c.ID), KindEvent, start, end)
 }
 
-// CardTask writes a card with a due day as a task. A task that is due at a time
-// rings at that time; one that is due on a day rings in the morning of that
-// day, at Morning (HH:MM). Both are told on the clock of the zone of the
-// account when it has one, and as a local time without a zone otherwise: a
-// client would label a zoned one with that zone.
+// CardTask writes a card as a task. A task that is due at a time rings at that
+// time; one that is due on a day rings in the morning of that day, at Morning
+// (HH:MM). Both are told on the clock of the zone of the account when it has
+// one, and as a local time without a zone otherwise: a client would label a
+// zoned one with that zone. A card without a day to be due is a task with
+// nothing due, and it rings at no moment.
 func CardTask(c *store.Card, st Style) *Object {
 	zone := st.Zone
 	var w writer
 	// The zone is defined when a time of the task or of the alarm it rings is told in it.
-	w.calendar(zone, c.DueTime != "" || !c.Done())
+	w.calendar(zone, c.DueTime != "" || (c.DueDate != "" && !c.Done()))
 	o := w.begin(KindTask)
 	o.text("UID", CardUID(c.ID))
 	o.raw("DTSTAMP", "", stamp(c.CreatedAt))
@@ -234,9 +235,10 @@ func CardTask(c *store.Card, st Style) *Object {
 	o.link(st.Base, fmt.Sprintf("/boards/%d?card=%d", c.BoardID, c.ID))
 
 	due := day(c.DueDate)
-	if c.DueTime != "" {
+	switch {
+	case c.DueTime != "":
 		o.raw("DUE", zoneParam(zone), clock(due, c.DueTime, zone).Format(floatingTime))
-	} else {
+	case c.DueDate != "":
 		o.raw("DUE", "VALUE=DATE", compact(c.DueDate))
 	}
 	if c.Done() {
@@ -246,15 +248,18 @@ func CardTask(c *store.Card, st Style) *Object {
 	} else {
 		o.raw("STATUS", "", "NEEDS-ACTION")
 		o.raw("PERCENT-COMPLETE", "", "0")
-		a := o.begin("VALARM")
-		a.raw("ACTION", "", "DISPLAY")
-		a.text("DESCRIPTION", c.Title)
-		at := clock(due, c.DueTime, zone)
-		if c.DueTime == "" {
-			at = clock(due, st.Morning, zone)
+		// A card without a day to be due has no moment to ring at.
+		if c.DueDate != "" {
+			a := o.begin("VALARM")
+			a.raw("ACTION", "", "DISPLAY")
+			a.text("DESCRIPTION", c.Title)
+			at := clock(due, c.DueTime, zone)
+			if c.DueTime == "" {
+				at = clock(due, st.Morning, zone)
+			}
+			a.raw("TRIGGER", trigger(zone), at.Format(floatingTime))
+			a.end()
 		}
-		a.raw("TRIGGER", trigger(zone), at.Format(floatingTime))
-		a.end()
 	}
 	o.end()
 	return w.object(CardUID(c.ID), KindTask, due, due)

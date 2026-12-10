@@ -38,7 +38,7 @@ var (
 	tasks = &collection{
 		path: TasksPath, kind: ics.KindTask, color: "#40C057", writable: true,
 		name: map[string]string{"ru": "Cards: Напоминания", "en": "Cards: Reminders"},
-		note: map[string]string{"ru": "Карточки со сроком с доски семьи", "en": "Cards with a due date of the family board"},
+		note: map[string]string{"ru": "Карточки со сроком и добавленные в Напоминания с доски семьи", "en": "Cards with a due date or added to Reminders from the family board"},
 	}
 	both = []*collection{events, tasks}
 )
@@ -133,8 +133,9 @@ func (s *Server) object(ctx context.Context, user *store.User, c *collection, ui
 }
 
 // cardObject is a card as a collection shows it. On the calendar it is an
-// event while it is open and has dates. It is a task while it has a due day,
-// and for a while after it was completed; nil when the collection does not show it.
+// event while it is open and has dates. It is a task while it has a due day or
+// stands among the reminders, and for a while after it was completed; nil when
+// the collection does not show it.
 func cardObject(c *collection, card *store.Card, st ics.Style) *ics.Object {
 	if c == events {
 		if card.Done() || (card.StartDate == "" && card.DueDate == "") {
@@ -142,7 +143,7 @@ func cardObject(c *collection, card *store.Card, st ics.Style) *ics.Object {
 		}
 		return ics.CardEvent(card, st)
 	}
-	if card.DueDate == "" || (card.Done() && card.DoneAt < store.FormatTime(time.Now().Add(-taskKept))) {
+	if (card.DueDate == "" && !card.InReminders) || (card.Done() && card.DoneAt < store.FormatTime(time.Now().Add(-taskKept))) {
 		return nil
 	}
 	return ics.CardTask(card, st)

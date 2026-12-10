@@ -27,8 +27,9 @@ iPhone. One Go binary, SQLite, a React single-page app installed as a PWA.
 - One account per family member; the first admin is created with a one-time
   setup token, there is no open registration.
 - iPhone integration over CalDAV: events and dated cards show up in Calendar,
-  cards with a due date show up in Reminders. The phone only reads, with one
-  exception: marking a reminder as completed marks the card as done.
+  cards with a due date show up in Reminders, and any card can be sent there.
+  The phone only reads, with one exception: marking a reminder as completed
+  marks the card as done.
 - Installable PWA (Add to Home Screen), Russian and English UI.
 
 ## iPhone
@@ -40,7 +41,8 @@ Set `CARDS_PUBLIC_URL` in production: the address comes from it, and every
 object carries a link to its event or card.
 
 Events and open cards with dates appear in Calendar, cards with a due date in
-Reminders. The phone changes one thing: a reminder ticked there marks the card
+Reminders, and a card without one goes there by a switch in its window.
+The phone changes one thing: a reminder ticked there marks the card
 done, and unticking it opens the card back. Anything else the phone sends is
 answered, but the board keeps its own version. A phone picks up changes on its
 own schedule and whenever Calendar or Reminders is opened.
