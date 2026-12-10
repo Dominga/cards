@@ -1,0 +1,39 @@
+# The same checks as ./check.sh on a developer's machine: the backend, the
+# frontend and the secrets of the whole history.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to the same branch or pull request replaces the run before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Backend, frontend and secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # check.sh secrets reads the whole history, not the last commit.
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # gitleaks is not installed here: check.sh takes it from Docker, which
+      # the runner has.
+      - name: Check
+        run: ./check.sh
