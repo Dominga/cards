@@ -181,6 +181,11 @@ npm run build
   all-day event stores dates and its last day; an event with a time stores UTC
   instants. A card is on the calendar for every day from its start to its due
   day, or on the one it has.
+- The list of boards (`GET /api/v1/boards`) carries each board with the lists
+  it holds, each with the number of its cards that are open for whoever asks
+  (`store.ListCounts`: the cards of the family, and their own among the cards
+  of members). The start page shows them; the page of a board is
+  `GET /api/v1/boards/{id}` as before.
 - ETag is the hash of the resource body, `getctag` is the global change
   counter; both must change whenever the content changes.
 
@@ -231,6 +236,8 @@ npm run build
 - Signing out reloads the page (`leaveFor`); the client does not drop the
   session by itself, because the redirect of a protected page remembers the
   address for the next sign-in.
+- The page of the sign-in and the page of the first run stand in `AuthFrame`
+  (`features/auth`): the name of the app and what it is, above the form.
 - Tests: Go unit and `httptest` tests next to the code; vitest for the
   frontend. `./check.sh` must be green before every commit. Frontend tests
   that send mutations take the session from `/meta`, as a page load does.
@@ -262,6 +269,12 @@ npm run build
 - An event is saved as a whole from its window. A `stale` answer keeps what was
   typed and asks for the event again, so that the next save is based on the new
   version.
+- The window of a card has a title that is told and not shown (a
+  `VisuallyHidden` with `data-autofocus`): it names the window after its card
+  and takes the focus when the window opens, so that the first control is not
+  run into. Mantine gives the focus to the first tabbable of a window
+  otherwise, and leaves the top padding of the body to the header:
+  `CardModal.module.css` names both.
 - Mantine ships its own strings untranslated: a modal or a drawer gets a named
   `closeButtonProps`, a password field a named `visibilityToggleButtonProps`.
   The remove button of a chosen pill is hidden from assistive technology by
@@ -314,7 +327,11 @@ npm run build
   calendar whole (`:global(.mantine-Schedule-root)`), or the module makes a
   name of its own of it. The calendar writes the title of an event in the
   color of the event on a tenth of it: `CalendarPage.module.css` takes the
-  title toward black, or toward white, so that it reads.
+  title toward black, or toward white, so that it reads. The same module makes
+  a day of a neighbouring month the dimmed color of the scheme, where the
+  calendar writes it at two fifths of the text, and gives the line of the
+  current time red-9 through the variables the calendar reads on its root
+  (`--resources-*-view-indicator-color`).
 - A CalDAV test sends the bodies a phone sends and reads the answers by the
   local names of the elements, whatever prefixes the client chose
   (`internal/caldav`). `askOwn`, `askListing` and `askOrder` are what an

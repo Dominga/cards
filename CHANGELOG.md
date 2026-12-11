@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   users, the form of a card and of an event, each in gray places where the
   real things will stand. The places do not stir where the system asks that
   nothing move.
+- The start page says what each board holds: its lists, and how many of their
+  cards are open for whoever looks. A board stands as a card with its name,
+  its description, its lists and who is on it; on a phone three lists are
+  named and the rest is counted.
 
 ### Changed
 
@@ -45,6 +49,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a window that is not the whole screen stands there as a sheet, with its
   upper corners round. Where the system asks that nothing move, windows,
   menus and switches do not travel.
+- The page of the sign-in and the page of the first run name the app above
+  their form, and grow instead of cutting the form on a small screen.
+
+### Fixed
+
+- The window of a card is named after its card and opens with the focus on
+  that name. It opened with a ring of focus on its first control, and had no
+  name to tell whoever hears the page which card had opened.
+- In the calendar the days of the neighbouring months and the bubble that
+  names the current time have four and a half to one against what they lie
+  on, as every small word of the app has.
 
 ## [0.1.1] - 2026-12-11
 
