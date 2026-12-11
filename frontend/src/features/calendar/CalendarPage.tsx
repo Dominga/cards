@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Stack, Switch, Text, Title } from '@mantine/core';
+import { ActionIcon, Box, Button, Group, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
   Schedule,
@@ -7,9 +7,9 @@ import {
   type ScheduleLabelsOverride,
   type ScheduleViewLevel,
 } from '@mantine/schedule';
-import { IconChevronLeft, IconChevronRight, IconPlus } from '@tabler/icons-react';
+import { IconCalendarEvent, IconChevronLeft, IconChevronRight, IconPlus } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -55,6 +55,9 @@ function startScroll(date: string, view: CalendarView, zone: string): string {
 
 /** The week and the day scroll inside themselves; this keeps them on the screen, under the toolbar. */
 const GRID_HEIGHT = 'calc(100dvh - 17rem)';
+
+/** The same for the month: its rows are as high as the library makes them, and a month of six weeks scrolls inside. */
+const MONTH_HEIGHT = 'calc(100dvh - 12rem)';
 
 /** The calendar offers a year as well; the address only knows the three views of the app. */
 function toView(level: ScheduleViewLevel): CalendarView {
@@ -125,6 +128,14 @@ export function CalendarPage() {
 
   // From a phone the calendar always shows a month; otherwise the week and the day have times to start from.
   const narrow = useMediaQuery('(max-width: 48rem)');
+  // Three letters of a weekday ("Пнд") read badly in Russian: a phone and a
+  // tablet name a day with two letters ("Пн"), a computer with the whole word.
+  const desktop = useMediaQuery('(min-width: 75em)', false, { getInitialValueInEffect: false });
+  const weekdayFormat = desktop ? 'dddd' : 'dd';
+  // The rows of the month are as high as the library makes them for three
+  // events. Where six such rows would not stand on the screen, they show two
+  // events and count the rest.
+  const short = useMediaQuery('(max-height: 63em)');
   const addEvent = () => {
     if (view === 'month' || narrow) {
       startEvent({ date: chosen });
@@ -195,26 +206,30 @@ export function CalendarPage() {
 
   return (
     <Stack gap="sm">
-      <Group justify="space-between" align="flex-start" gap="xs">
+      <Group justify="space-between" align="center" gap="xs">
         {/* On a phone the name of the page would only take a row of its own. */}
         <Title order={2} visibleFrom="sm">
           {t('calendar.title')}
         </Title>
-        <Group className={classes.tools} align="center" gap="md">
-          <Switch size="sm" label={t('calendar.layers.events')} checked={layers.events} onChange={(event) => setLayer('events', event.currentTarget.checked)} />
-          {/* The dot is the color the cards have on the calendar. */}
-          <Switch
-            size="sm"
-            label={
-              <>
-                <span className={classes.cardDot} /> {t('calendar.layers.cards')}
-              </>
-            }
-            checked={layers.cards}
-            onChange={(event) => setLayer('cards', event.currentTarget.checked)}
+        <Group className={classes.tools} align="center" gap="sm" wrap="nowrap">
+          <LayerToggle
+            on={layers.events}
+            label={t('calendar.layers.events')}
+            icon={<IconCalendarEvent stroke={1.8} size={16} />}
+            onChange={(on) => setLayer('events', on)}
           />
-          <Button leftSection={<IconPlus stroke={1.8} size={18} />} onClick={addEvent}>
-            {t('calendar.addEvent')}
+          {/* The dot is the color the cards have on the calendar. */}
+          <LayerToggle
+            on={layers.cards}
+            label={t('calendar.layers.cards')}
+            icon={<span className={classes.cardDot} />}
+            onChange={(on) => setLayer('cards', on)}
+          />
+          {/* On a phone the words do not fit; the name is still told to whoever needs it said. */}
+          <Button leftSection={<IconPlus stroke={1.8} size={18} />} aria-label={t('calendar.addEvent')} onClick={addEvent}>
+            <Box component="span" visibleFrom="sm">
+              {t('calendar.addEvent')}
+            </Box>
           </Button>
         </Group>
       </Group>
@@ -243,10 +258,18 @@ export function CalendarPage() {
             : ({ slotStart }) => startEvent({ date: justDay(slotStart), time: slotStart.slice(11, 16) })
         }
         renderEventBody={renderEventBody}
-        monthViewProps={{ firstDayOfWeek: 1, maxEventsPerDay: 3, viewSelectProps: { views: VIEWS }, classNames: { monthView: classes.desktop } }}
+        monthViewProps={{
+          firstDayOfWeek: 1,
+          maxEventsPerDay: short ? 2 : 3,
+          weekdayFormat,
+          scrollAreaProps: { mah: MONTH_HEIGHT },
+          viewSelectProps: { views: VIEWS },
+          classNames: { monthView: classes.desktop },
+        }}
         weekViewProps={{
           getCurrentTime,
           firstDayOfWeek: 1,
+          weekdayFormat,
           withWeekNumber: false,
           startScrollTime: scrollTo,
           scrollAreaProps: { mah: GRID_HEIGHT },
@@ -262,6 +285,7 @@ export function CalendarPage() {
         }}
         mobileMonthViewProps={{
           firstDayOfWeek: 1,
+          weekdayFormat,
           selectedDate: chosen,
           onSelectedDateChange: (day) => setChosen(day ? justDay(day) : today),
           renderHeader: renderMobileHeader,
@@ -291,4 +315,22 @@ function CalendarCard({ cardId, onClose }: CardProps) {
   const failure = card.isError ? card.error : card.data && board.isError ? board.error : null;
 
   return <CardModal cardId={cardId} home={board.data ?? null} problem={failure ? t(errorKey(failure)) : undefined} onClose={onClose} />;
+}
+
+type LayerProps = {
+  on: boolean;
+  label: string;
+  /** What the layer looks like on the calendar. */
+  icon: ReactNode;
+  onChange: (on: boolean) => void;
+};
+
+/** A layer of the calendar, switched on and off by a tap: a pill that says whether it is on. */
+function LayerToggle({ on, label, icon, onChange }: LayerProps) {
+  return (
+    <UnstyledButton role="switch" aria-checked={on} className={`${classes.layer} ${on ? classes.layerOn : ''}`} onClick={() => onChange(!on)}>
+      {icon}
+      {label}
+    </UnstyledButton>
+  );
 }

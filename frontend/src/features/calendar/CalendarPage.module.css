@@ -5,7 +5,7 @@
   min-width: 0;
 }
 
-/* On a phone the switches take a row of their own, with the button under them. */
+/* On a phone the tools take a row of their own: the pills on the left, the button on the right. */
 .tools {
   justify-content: flex-end;
 }
@@ -25,9 +25,43 @@
   padding-bottom: var(--mantine-spacing-xs);
 }
 
-/* The color the cards have on the calendar, next to their name in the toolbar. */
+/* A layer of the calendar, switched on and off by a tap: a pill that says whether it is on. */
+.layer {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--app-line-strong);
+  border-radius: 16px;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--app-panel);
+}
+
+.layerOn {
+  border-color: var(--mantine-color-blue-outline);
+  color: var(--mantine-color-blue-text);
+  background: var(--mantine-color-blue-light);
+}
+
+@media (hover: hover) {
+  .layer:hover {
+    background: var(--mantine-color-gray-light-hover);
+  }
+}
+
+.layer:focus-visible {
+  outline: 2px solid var(--mantine-color-blue-outline);
+  outline-offset: 2px;
+}
+
+/* The color the cards have on the calendar, next to their name. */
 .cardDot {
-  display: inline-block;
+  display: block;
+  flex-shrink: 0;
   width: 10px;
   height: 10px;
   border-radius: 50%;

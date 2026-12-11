@@ -61,7 +61,7 @@ function renderCalendar(url = '/calendar', { data = calendar, answer = () => und
   const desk = () => scope(view.container, classes.desktop);
   const phone = () => scope(view.container, classes.mobile);
   const calendarReads = () => reads(fetchMock, '/api/v1/calendar');
-  return { fetchMock, desk, phone, calendarReads };
+  return { fetchMock, desk, phone, calendarReads, container: view.container };
 }
 
 /** The time of the start or the end of an event in its window; the field of a time has no role in jsdom. */
@@ -384,5 +384,29 @@ describe('calendar page', () => {
     expect(within(dialog).getByRole('combobox', { name: 'Список' })).toBeInTheDocument();
     expect(reads(fetchMock, '/api/v1/cards/7')).toEqual(['/api/v1/cards/7']);
     expect(reads(fetchMock, '/api/v1/boards/1')).toEqual(['/api/v1/boards/1']);
+  });
+
+  it('names the days of the week with two letters', async () => {
+    const { desk, phone, container } = renderCalendar();
+    const grid = await desk();
+    await grid.findByRole('button', { name: /Кино всей семьёй/ });
+    await phone();
+
+    // The style capitalizes them; the text is as dayjs writes it. Three letters ("пнд") are no way to write a day in Russian.
+    const days = (root: Element) => Array.from(root.querySelectorAll('.mantine-MonthView-monthViewWeekday, .mantine-MobileMonthView-mobileMonthViewWeekday')).map((day) => day.textContent);
+    expect(days(container.querySelector('.' + classes.desktop) as Element)).toEqual(['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс']);
+    expect(days(container.querySelector('.' + classes.mobile) as Element)).toEqual(['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс']);
+  });
+
+  it('names the days of the week with the whole word on a computer', async () => {
+    // A computer, asked before the stand-in of the setup is put aside.
+    const plain = window.matchMedia;
+    vi.stubGlobal('matchMedia', (query: string) => ({ ...plain(query), matches: query === '(min-width: 75em)' }));
+    const { desk, container } = renderCalendar();
+    const grid = await desk();
+    await grid.findByRole('button', { name: /Кино всей семьёй/ });
+
+    const days = Array.from((container.querySelector('.' + classes.desktop) as Element).querySelectorAll('.mantine-MonthView-monthViewWeekday')).map((day) => day.textContent);
+    expect(days).toEqual(['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье']);
   });
 });
