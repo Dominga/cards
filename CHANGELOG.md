@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Added
 
 - A dark theme. The app follows the color scheme of the system, and the
@@ -71,6 +73,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   button that Mantine core makes stood over the rules of the calendar.
   Everything of Mantine is one piece now, and a build stops when its page
   lists the libraries in another order than `main.tsx` imports them.
+
+### Known issues
+
+- The time zone of an account has not been tried on a real iPhone at the
+  time of this release.
+- A window of a phone that comes up from the bottom edge is tried in a
+  browser at the width of a phone, not on a real iPhone at the time of this
+  release.
+- In a window less than about 830 px high, as on many laptops, the bottom of
+  a month is cut off and the wheel does not reach it: the month does not fit
+  in the place it has and does not scroll inside itself. At about 730 px and
+  less the last week is not seen at all. A taller window shows the whole
+  month.
 
 ## [0.1.1] - 2026-12-11
 
