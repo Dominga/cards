@@ -1,4 +1,4 @@
-import { Button, Group, Loader, Text } from '@mantine/core';
+import { Button, Group, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 
 import { Window } from '@/shared/components/Window';
@@ -34,9 +34,4 @@ export function Confirm({ opened, title, children, confirmLabel, danger, pending
       </Group>
     </Window>
   );
-}
-
-/** A small waiting sign for a place that has nothing to show yet. */
-export function Waiting() {
-  return <Loader size="sm" mih={36} />;
 }

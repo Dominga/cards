@@ -8,6 +8,7 @@ import { createTestRouter } from './router';
 import { setCsrfToken } from '@/shared/api/client';
 import type { Meta, PublicUser } from '@/shared/api/types';
 import { leaveFor } from '@/shared/lib/navigation';
+import { hold } from '@/test/api';
 
 // The test must stay in the page it renders.
 vi.mock('@/shared/lib/navigation', () => ({ leaveFor: vi.fn() }));
@@ -70,6 +71,21 @@ describe('routing by session', () => {
     expect(await screen.findByRole('heading', { name: 'Доски' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Профиль' })).toHaveAttribute('href', '/profile');
     expect(screen.getByRole('link', { name: 'Пользователи' })).toHaveAttribute('href', '/admin/users');
+  });
+
+  it('stands the frame with the page in it while the session is on its way, and tells no way around before it knows who asks', async () => {
+    const session = hold();
+    const fetchMock = vi.fn().mockImplementationOnce(() => session.answer).mockImplementation(() => Promise.resolve(Response.json({ boards: [] })));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App router={createTestRouter('/')} queryClient={new QueryClient()} />);
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Загрузка…');
+    expect(screen.queryByRole('link', { name: 'Доски' })).not.toBeInTheDocument();
+
+    session.release(Response.json(metaWith(admin)));
+    expect(await screen.findByText(/Досок пока нет/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Доски' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('sends a signed-out visitor to the login page', async () => {

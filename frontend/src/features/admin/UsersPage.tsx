@@ -30,6 +30,8 @@ import { ErrorState } from '@/shared/components/ErrorState';
 import { Window } from '@/shared/components/Window';
 import { initials } from '@/shared/lib/name';
 
+import { UsersSkeleton } from './UsersSkeleton';
+
 const usernamePattern = /^[a-z0-9][a-z0-9._@-]{2,63}$/;
 
 /** The user administration; only administrators reach it. */
@@ -52,7 +54,7 @@ export function UsersPage() {
         </Button>
       </Group>
 
-      {users.isPending && <Text c="dimmed">{t('common.loading')}</Text>}
+      {users.isPending && <UsersSkeleton />}
       {users.isError && <ErrorState message={t(errorKey(users.error))} onRetry={() => void users.refetch()} />}
 
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>

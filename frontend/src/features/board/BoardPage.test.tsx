@@ -8,7 +8,7 @@ import { App } from '@/app/App';
 import { createTestRouter } from '@/app/router';
 import type { Attachment, Card } from '@/shared/api/types';
 import { card, detail, fullCard } from '@/test/boards';
-import { headerOf, meta, stubApi } from '@/test/api';
+import { headerOf, hold, meta, stubApi } from '@/test/api';
 
 /** Answers GET /cards/1 with the card, and every other request with an empty object. */
 function renderBoard(cardAnswer: Card = fullCard) {
@@ -45,6 +45,42 @@ afterEach(() => {
 });
 
 describe('board page', () => {
+  it('shows the places of a board while the board is on its way', async () => {
+    const board = hold();
+    stubApi((path) => (path === '/api/v1/boards/1' ? board.answer : Response.json({})));
+    render(<App router={createTestRouter('/boards/1')} queryClient={new QueryClient()} />);
+
+    // The frame is there, with the ways around; the board itself is not yet.
+    const tabs = await screen.findByRole('contentinfo');
+    expect(within(tabs).getByRole('link', { name: 'Доски' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Загрузка…');
+    expect(screen.queryByRole('button', { name: 'Добавить список' })).not.toBeInTheDocument();
+
+    board.release(Response.json(detail));
+    expect(await screen.findByRole('heading', { name: 'Семья' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('shows the places of a card in its window while the card is on its way', async () => {
+    const card = hold();
+    stubApi((path) => {
+      if (path === '/api/v1/boards/1') return Response.json(detail);
+      if (path === '/api/v1/cards/1') return card.answer;
+      return Response.json({});
+    });
+    render(<App router={createTestRouter('/boards/1')} queryClient={new QueryClient()} />);
+
+    await userEvent.click(await screen.findByText('Карточка 1'));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Загрузка…');
+    expect(within(dialog).queryByRole('button', { name: 'Готово' })).not.toBeInTheDocument();
+
+    card.release(Response.json(fullCard));
+    expect(await within(dialog).findByText('Купить всё по списку')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('shows the lists side by side with their cards', async () => {
     renderBoard();
 

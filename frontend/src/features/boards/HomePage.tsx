@@ -9,13 +9,14 @@ import { danger } from '@/app/theme';
 import { useBoards, useDeleteBoard, useMoveBoard } from '@/shared/api/boardQueries';
 import { errorKey } from '@/shared/api/errors';
 import type { Board } from '@/shared/api/types';
-import { Confirm, Waiting } from '@/shared/components/Confirm';
+import { Confirm } from '@/shared/components/Confirm';
 import { ErrorState } from '@/shared/components/ErrorState';
 import { MemberAvatars } from '@/shared/components/MemberAvatars';
 import { Window } from '@/shared/components/Window';
 import { reportError } from '@/shared/lib/report';
 
 import { BoardForm } from './BoardForm';
+import { HomeSkeleton } from './HomeSkeleton';
 import classes from './HomePage.module.css';
 
 /** The start page: the boards, in their order. */
@@ -45,7 +46,7 @@ export function HomePage() {
         </Button>
       </Group>
 
-      {boards.isPending && <Waiting />}
+      {boards.isPending && <HomeSkeleton />}
       {boards.isError && <ErrorState message={t(errorKey(boards.error))} onRetry={() => void boards.refetch()} />}
 
       {boards.data?.boards.length === 0 && (

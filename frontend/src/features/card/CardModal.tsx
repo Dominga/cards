@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Box, Button, Center, Grid, Group, Loader, Menu, SegmentedControl, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
+import { ActionIcon, Alert, Box, Button, Grid, Group, Menu, SegmentedControl, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconArrowBackUp, IconCheck, IconDots, IconTrash, IconX } from '@tabler/icons-react';
@@ -13,6 +13,7 @@ import type { Board, BoardList, BoardDetail, Card, Label, Visibility } from '@/s
 import { DateField, TimeField } from '@/shared/components/DateFields';
 import { Confirm } from '@/shared/components/Confirm';
 import { ErrorState } from '@/shared/components/ErrorState';
+import { Block, FieldSkeleton, Loading } from '@/shared/components/Skeletons';
 import { UserSelect } from '@/shared/components/UserSelect';
 import { Window } from '@/shared/components/Window';
 import { unionUsers } from '@/shared/lib/name';
@@ -80,9 +81,7 @@ export function CardModal({ cardId, home, problem, onClose }: Props) {
           onClose={onClose}
         />
       ) : (
-        <Center p="xl">
-          <Loader />
-        </Center>
+        <CardSkeleton />
       )}
     </Window>
   );
@@ -383,5 +382,58 @@ function ConfirmDelete({ opened, pending, title, onClose, onConfirm }: ConfirmPr
     >
       {t('card.confirmDelete', { name: title })}
     </Confirm>
+  );
+}
+
+/**
+ * The window of a card while the card is on its way: the form as it will
+ * stand, with its fields where a phone has them, under the description, and
+ * the bar of its action already in its place.
+ */
+function CardSkeleton() {
+  return (
+    <Loading>
+      <Stack gap="md">
+        <Group justify="space-between" align="flex-start" gap="xs" wrap="nowrap">
+          <div className={classes.top}>
+            <Block h={14} w={60} mt="calc((var(--app-touch, 1.375rem) - 14px) / 2)" radius="sm" />
+            <Block h={22} w="52%" my={19} />
+          </div>
+          <Group gap={0} wrap="nowrap">
+            <Block w={20} h={20} m="calc((var(--app-touch, 2.125rem) - 20px) / 2)" radius="sm" />
+            <Block w={20} h={20} m="calc((var(--app-touch, 2.125rem) - 20px) / 2)" radius="sm" />
+          </Group>
+        </Group>
+        <Grid columnGap="md" rowGap="lg">
+          <Grid.Col span={{ base: 12, sm: 5 }}>
+            <Stack gap={15}>
+              <FieldSkeleton />
+              <FieldSkeleton />
+              <FieldSkeleton name="28%" />
+              <FieldSkeleton name="14%" />
+              <FieldSkeleton name="14%" />
+              <FieldSkeleton name="16%" />
+              <div>
+                {/* The switch of Reminders and the lines under it that tell what it does. */}
+                <Block h={24} w={36} radius={16} />
+                <Stack gap={2} mt={4} ml={46}>
+                  <Block h={10} />
+                  <Block h={10} w="92%" />
+                  <Block h={10} w="58%" />
+                </Stack>
+              </div>
+              <FieldSkeleton name="30%" />
+            </Stack>
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 7 }} order={{ base: -1, sm: 0 }}>
+            <FieldSkeleton tall name="17%" />
+          </Grid.Col>
+        </Grid>
+      </Stack>
+      <Group className={classes.action} justify="space-between" align="center" gap="xs" wrap="nowrap">
+        <Block className={classes.act} h="var(--app-touch, 2.25rem)" w={114} radius="md" />
+        <Block h={12} w={170} visibleFrom="sm" />
+      </Group>
+    </Loading>
   );
 }

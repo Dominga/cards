@@ -36,6 +36,19 @@ export function stubApi(onRequest?: Handler) {
   return fetchMock;
 }
 
+/**
+ * A request whose answer the test keeps until it lets it go: for what a page
+ * shows while something is on its way. `answer` is what the stand-in returns
+ * for that request; `release` answers it.
+ */
+export function hold() {
+  let release!: (response: Response) => void;
+  const answer = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  return { answer: answer as unknown as Response, release: (response: Response) => release(response) };
+}
+
 /** The header a request carried, if any. */
 export function headerOf(call: unknown[], name: string): string | null {
   return new Headers((call[1] as RequestInit | undefined)?.headers).get(name);

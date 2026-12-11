@@ -1,14 +1,13 @@
 import {
   AppShell as MantineAppShell,
   Avatar,
-  Center,
   Group,
-  Loader,
   Menu,
   NavLink,
   Text,
   Tooltip,
   UnstyledButton,
+  type AppShellProps,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
@@ -24,7 +23,9 @@ import { Suspense } from 'react';
 import { NavLink as RouterNavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
+import { PageSkeleton } from '@/app/PageSkeleton';
 import { useLogout, useSession } from '@/shared/api/queries';
+import { Block, Loading } from '@/shared/components/Skeletons';
 import { initials } from '@/shared/lib/name';
 import { leaveFor } from '@/shared/lib/navigation';
 
@@ -39,6 +40,23 @@ const TABS_HEIGHT = `calc(${BAR} + env(safe-area-inset-bottom))`;
 /** Where the ways around are: at the bottom of a phone, a narrow bar of icons on a tablet, the full bar on a computer. */
 type Placement = 'tabs' | 'rail' | 'bar';
 
+/** The frame of the width the app is seen at. Asked before the first paint, so that it is the right one from the start. */
+function usePlacement(): Placement {
+  const wide = useMediaQuery('(min-width: 48em)', false, { getInitialValueInEffect: false });
+  const bar = useMediaQuery('(min-width: 75em)', false, { getInitialValueInEffect: false });
+  return !wide ? 'tabs' : bar ? 'bar' : 'rail';
+}
+
+/** The shell of Mantine as a frame needs it: what stands where, and how high or wide. */
+function layoutOf(placement: Placement): Pick<AppShellProps, 'header' | 'navbar' | 'footer' | 'padding'> {
+  return {
+    header: { height: HEADER_HEIGHT },
+    navbar: placement === 'tabs' ? undefined : { width: placement === 'bar' ? 240 : 72, breakpoint: 'sm', collapsed: { mobile: true } },
+    footer: placement === 'tabs' ? { height: TABS_HEIGHT } : undefined,
+    padding: { base: 'sm', sm: 'md' },
+  };
+}
+
 type Entry = {
   to: string;
   icon: Icon;
@@ -49,18 +67,10 @@ type Entry = {
 export function AppShell() {
   const { t } = useTranslation();
   const { user } = useSession();
-  // Asked before the first paint, so that the frame is the right one from the start.
-  const wide = useMediaQuery('(min-width: 48em)', false, { getInitialValueInEffect: false });
-  const bar = useMediaQuery('(min-width: 75em)', false, { getInitialValueInEffect: false });
-  const placement: Placement = !wide ? 'tabs' : bar ? 'bar' : 'rail';
+  const placement = usePlacement();
 
   return (
-    <MantineAppShell
-      header={{ height: HEADER_HEIGHT }}
-      navbar={wide ? { width: bar ? 240 : 72, breakpoint: 'sm', collapsed: { mobile: true } } : undefined}
-      footer={wide ? undefined : { height: TABS_HEIGHT }}
-      padding={{ base: 'sm', sm: 'md' }}
-    >
+    <MantineAppShell {...layoutOf(placement)}>
       <MantineAppShell.Header className="safe-top safe-x">
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Text fw={600} size="lg" className={classes.brand}>
@@ -70,7 +80,7 @@ export function AppShell() {
         </Group>
       </MantineAppShell.Header>
 
-      {wide && (
+      {placement !== 'tabs' && (
         <MantineAppShell.Navbar className="safe-x">
           <MantineAppShell.Section grow p="sm">
             <Navigation placement={placement} />
@@ -80,12 +90,12 @@ export function AppShell() {
 
       <MantineAppShell.Main>
         {/* A page that comes in a piece of its own is awaited here, inside its frame. */}
-        <Suspense fallback={<PageLoader />}>
+        <Suspense fallback={<PageSkeleton />}>
           <Outlet />
         </Suspense>
       </MantineAppShell.Main>
 
-      {!wide && (
+      {placement === 'tabs' && (
         <MantineAppShell.Footer className={`safe-bottom ${classes.tabs}`}>
           <Navigation placement="tabs" />
         </MantineAppShell.Footer>
@@ -94,13 +104,82 @@ export function AppShell() {
   );
 }
 
-/** Shown in place of a page while its piece of the app is on its way. */
-function PageLoader() {
-  const { t } = useTranslation();
+/** How wide the names of the ways around are, in a bar that has room for them. */
+const WAY_WIDTHS = [38, 71, 60];
+
+/**
+ * The frame while the session is on its way. Its bars stand where they will,
+ * with the shapes of what fills them: the name of the app, the one who is
+ * signed in, and the ways around, three of them as anybody has. The page the
+ * address names is already in its place. It is shapes and not the ways
+ * themselves: who asks is not known yet, and somebody who is not signed in
+ * should not see the app open and close again.
+ */
+export function FrameSkeleton() {
+  const placement = usePlacement();
   return (
-    <Center py={80}>
-      <Loader size="sm" aria-label={t('common.loading')} />
-    </Center>
+    <Loading>
+      <MantineAppShell {...layoutOf(placement)}>
+        <MantineAppShell.Header className="safe-top safe-x">
+          <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+            <Block h={22} w={56} />
+            <Group gap="xs" wrap="nowrap">
+              <Block circle w={28} h={28} />
+              <Block h={12} w={52} visibleFrom="sm" />
+            </Group>
+          </Group>
+        </MantineAppShell.Header>
+
+        {placement !== 'tabs' && (
+          <MantineAppShell.Navbar className="safe-x">
+            <MantineAppShell.Section grow p="sm">
+              {WAY_WIDTHS.map((width, way) => (
+                <WaySkeleton key={way} placement={placement} width={width} />
+              ))}
+            </MantineAppShell.Section>
+          </MantineAppShell.Navbar>
+        )}
+
+        <MantineAppShell.Main>
+          <PageSkeleton />
+        </MantineAppShell.Main>
+
+        {placement === 'tabs' && (
+          <MantineAppShell.Footer className={`safe-bottom ${classes.tabs}`}>
+            {WAY_WIDTHS.map((width, way) => (
+              <WaySkeleton key={way} placement="tabs" width={width} />
+            ))}
+          </MantineAppShell.Footer>
+        )}
+      </MantineAppShell>
+    </Loading>
+  );
+}
+
+type WayProps = {
+  placement: Placement;
+  width: number;
+};
+
+/**
+ * One of the ways around while nobody is signed in: where its sign is, and
+ * its name where there is room for one. It takes the place and the height of
+ * the way it stands for, so that nothing moves when the ways arrive.
+ */
+function WaySkeleton({ placement, width }: WayProps) {
+  if (placement === 'tabs') {
+    return (
+      <div className={classes.tab}>
+        <Block w={20} h={20} radius="sm" />
+        <Block h={8} w={40} />
+      </div>
+    );
+  }
+  return (
+    <Group className={placement === 'rail' ? classes.railItem : classes.way} gap={12} wrap="nowrap">
+      <Block w={20} h={20} m={2} radius="sm" />
+      {placement === 'bar' && <Block h={12} w={width} />}
+    </Group>
   );
 }
 

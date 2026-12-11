@@ -21,6 +21,19 @@
   white-space: nowrap;
 }
 
+/* The ground of the days while the calendar is on its way: nearly as tall as
+   the calendar leaves to a month, so that the page does not scroll under it,
+   and on a phone as tall as its rows. */
+.ground {
+  height: calc(100dvh - 12.5rem);
+}
+
+@media (max-width: 48rem) {
+  .ground {
+    height: 15rem;
+  }
+}
+
 .month {
   padding-bottom: var(--mantine-spacing-xs);
 }

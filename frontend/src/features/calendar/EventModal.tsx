@@ -1,4 +1,4 @@
-import { Button, Center, ColorSwatch, Grid, Group, Loader, SegmentedControl, Select, Stack, Switch, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core';
+import { Button, ColorSwatch, Grid, Group, SegmentedControl, Select, Stack, Switch, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core';
 import { TimeInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
@@ -16,6 +16,7 @@ import type { Event, Visibility } from '@/shared/api/types';
 import { Confirm } from '@/shared/components/Confirm';
 import { DateField } from '@/shared/components/DateFields';
 import { ErrorState } from '@/shared/components/ErrorState';
+import { Block, FieldSkeleton, Loading } from '@/shared/components/Skeletons';
 import { UserSelect } from '@/shared/components/UserSelect';
 import { Window } from '@/shared/components/Window';
 import { colorNameKeys, labelSwatches } from '@/shared/lib/color';
@@ -71,16 +72,63 @@ function EventForm({ target, onClose }: { target: EventTarget; onClose: () => vo
     return <EventFields key="new" event={null} draft={target} onClose={onClose} />;
   }
   if (!event.data) {
-    return event.isPending ? (
-      <Center p="xl">
-        <Loader />
-      </Center>
-    ) : (
-      <ErrorState message={t(errorKey(event.error))} />
-    );
+    return event.isPending ? <EventSkeleton /> : <ErrorState message={t(errorKey(event.error))} />;
   }
   return <EventFields key={event.data.id} event={event.data} onClose={onClose} />;
 }
+
+/** The window of an event while the event is on its way: a form where its fields will be, and the bar of its buttons. */
+function EventSkeleton() {
+  return (
+    <Loading>
+      <Stack gap="sm">
+        <FieldSkeleton name="16%" />
+        <Group gap={10}>
+          <Block h={24} w={36} radius={16} />
+          <Block h={12} w={72} />
+        </Group>
+        <div>
+          <Block h={12} w="14%" mb={8} />
+          <Group gap={4}>
+            {SWATCHES.map((at) => (
+              <Block key={at} circle w={26} h={26} />
+            ))}
+          </Group>
+        </div>
+        <Grid gap="md">
+          <Grid.Col span={{ base: 12, xs: 6 }}>
+            <Stack gap={4}>
+              <FieldSkeleton name="20%" />
+              <FieldSkeleton name="18%" />
+            </Stack>
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, xs: 6 }}>
+            <Stack gap={4}>
+              <FieldSkeleton name="22%" />
+              <FieldSkeleton name="18%" />
+            </Stack>
+          </Grid.Col>
+        </Grid>
+        <FieldSkeleton name="12%" />
+        <FieldSkeleton tall name="18%" />
+        <FieldSkeleton name="30%" />
+        <FieldSkeleton name="26%" />
+      </Stack>
+      <Group className={classes.actions} justify="space-between">
+        {/* On a phone the word of the delete button does not fit: its sign stays. */}
+        <Block h={18} w={18} radius="sm" hiddenFrom="sm" />
+        <Block h="var(--app-touch, 2.25rem)" w={96} radius="sm" visibleFrom="sm" />
+        <Group gap="xs">
+          <Block h="var(--app-touch, 2.25rem)" w={90} radius="md" />
+          <Block h="var(--app-touch, 2.25rem)" w={113} radius="md" />
+        </Group>
+      </Group>
+    </Loading>
+  );
+}
+
+/** As many swatches as the form of an event has: its color by default, and one for each color of the palette. */
+const SWATCHES = Array.from({ length: 1 + labelSwatches.length }, (_, at) => at);
 
 const reminderKeys = {
   10: 'event.reminderOptions.10',

@@ -1,0 +1,29 @@
+.places {
+  pointer-events: none;
+}
+
+/* A field is as tall as a field is: the height a pointer is served with, and
+   the height of a finger where one points. */
+.field {
+  height: 2.25rem;
+  border-radius: var(--mantine-radius-sm);
+}
+
+/* A field with more than one line to write in: the four of a description. */
+.tall {
+  height: 6.25rem;
+  border-radius: var(--mantine-radius-sm);
+}
+
+@media (max-width: 47.99em), (hover: none) {
+  .field {
+    height: var(--app-touch, 2.75rem);
+  }
+}
+
+/* On a phone the description of a card is written larger, and two lines of it take more. */
+@media (max-width: 47.99em) {
+  .tall {
+    height: 7rem;
+  }
+}

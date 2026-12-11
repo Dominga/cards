@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
 import { createTestRouter } from '@/app/router';
 import { board, detail } from '@/test/boards';
-import { admin, stubApi } from '@/test/api';
+import { admin, hold, stubApi } from '@/test/api';
 
 const privateBoard = { ...board, id: 2, name: 'Сюрприз', description: '', visibility: 'members' as const, members: [admin] };
 
@@ -23,6 +23,20 @@ describe('boards page', () => {
     expect(family).toHaveAttribute('href', '/boards/1');
     expect(screen.getByRole('link', { name: /Сюрприз/ })).toHaveAttribute('href', '/boards/2');
     expect(screen.getByText('Только участники')).toBeInTheDocument();
+  });
+
+  it('keeps the places of the boards while they are on their way, with the button that makes one already there', async () => {
+    const boards = hold();
+    stubApi((path) => (path === '/api/v1/boards' ? boards.answer : Response.json({})));
+    render(<App router={createTestRouter('/')} queryClient={new QueryClient()} />);
+
+    // The page is there, with what it always has; only the boards are still on their way.
+    expect(await screen.findByRole('button', { name: 'Новая доска' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Загрузка…');
+
+    boards.release(Response.json({ boards: [board] }));
+    expect(await screen.findByRole('link', { name: /Семья/ })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('creates a board and opens it', async () => {

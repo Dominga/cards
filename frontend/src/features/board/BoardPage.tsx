@@ -1,5 +1,5 @@
 import { DragDropContext, Droppable, type DropResult } from '@hello-pangea/dnd';
-import { ActionIcon, Badge, Button, Center, Group, Loader, Menu, Stack, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Badge, Button, Group, Menu, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconChecks, IconDots, IconInfoCircle, IconLock, IconPlus, IconTags, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -12,11 +12,12 @@ import type { Board, BoardList, Card, Label } from '@/shared/api/types';
 import { ErrorState } from '@/shared/components/ErrorState';
 import { MemberAvatars } from '@/shared/components/MemberAvatars';
 import { Window } from '@/shared/components/Window';
+import { reportError } from '@/shared/lib/report';
 import { BoardForm } from '@/features/boards/BoardForm';
 import { CardModal } from '@/features/card/CardModal';
 import { LabelsModal } from '@/features/labels/LabelsModal';
-import { reportError } from '@/shared/lib/report';
 
+import { BoardSkeleton } from './BoardSkeleton';
 import { DoneDrawer } from './DoneDrawer';
 import { ListColumn } from './ListColumn';
 import classes from './BoardPage.module.css';
@@ -41,13 +42,7 @@ export function BoardPage() {
   const closeCard = () => setSearchParams({}, { replace: true });
   const openCardId = Number(searchParams.get('card')) || null;
 
-  if (board.isPending) {
-    return (
-      <Center h="60vh">
-        <Loader />
-      </Center>
-    );
-  }
+  if (board.isPending) return <BoardSkeleton />;
   if (board.isError || !board.data) {
     return <ErrorState message={t(errorKey(board.error))} onRetry={() => void board.refetch()} />;
   }

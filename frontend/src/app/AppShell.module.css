@@ -51,6 +51,15 @@
   height: 44px;
 }
 
+/* A way around while nobody is signed in, in the bar of a computer: as high
+   as the way it stands for, its sign as far from the edge, and as much room
+   under it. */
+.way {
+  height: 41px;
+  padding: 0 12px;
+  margin-bottom: 4px;
+}
+
 /* The one who is signed in, at the right of the header: a square the height of
    the header has to offer on a phone, for a finger and not only for a pointer. */
 .account {

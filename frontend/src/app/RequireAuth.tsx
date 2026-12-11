@@ -1,13 +1,13 @@
-import { Center, Loader } from '@mantine/core';
 import i18next from 'i18next';
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { changeLocale, isLocale } from '@/app/i18n';
 import { useSession } from '@/shared/api/queries';
+import { ErrorState } from '@/shared/components/ErrorState';
 import { readStoredLocale } from '@/shared/lib/storage';
 
-import { ErrorState } from '@/shared/components/ErrorState';
+import { FrameSkeleton } from './AppShell';
 
 /** Lets a signed-in user through and sends everybody else to the login page. */
 export function RequireAuth() {
@@ -22,13 +22,8 @@ export function RequireAuth() {
     }
   }, [user]);
 
-  if (isPending) {
-    return (
-      <Center h="60vh">
-        <Loader />
-      </Center>
-    );
-  }
+  // The frame already stands, and the page with it, until it is known who is asking.
+  if (isPending) return <FrameSkeleton />;
   if (!meta) {
     return <ErrorState onRetry={() => void refetch()} />;
   }
