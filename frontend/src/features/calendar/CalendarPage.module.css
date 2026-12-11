@@ -43,7 +43,8 @@
 
 .layerOn {
   border-color: var(--mantine-color-blue-outline);
-  color: var(--mantine-color-blue-text);
+  /* The color for words on the light blue, not the one for words on white. */
+  color: var(--mantine-color-blue-light-color);
   background: var(--mantine-color-blue-light);
 }
 
@@ -66,4 +67,32 @@
   height: 10px;
   border-radius: 50%;
   background-color: var(--mantine-color-gray-5);
+}
+
+/* What follows reaches into the calendar. Its class is named whole (:global):
+   a style module would otherwise make a name of its own of it. */
+
+/* The calendar names the days of a weekend in red-6, which is three to one on
+   the white of the light scheme; the dark scheme can read it as it is. */
+:root[data-mantine-color-scheme='light'] :global(.mantine-Schedule-root) [data-weekend]:not([data-selected]) {
+  color: var(--mantine-color-red-9);
+}
+
+/* The calendar writes the title of an event in the color of the event, on a
+   tenth of it. A color from the middle of its range is hard to read there:
+   in the light scheme on the pale tint of it, in the dark on the dark one.
+   Taken two fifths of the way to black, or a third of the way to white, it
+   reads, the lightest colors included. */
+:global(.mantine-ScheduleEvent-eventInner) {
+  color: color-mix(in srgb, var(--event-color) 60%, var(--mantine-color-black));
+}
+
+:root[data-mantine-color-scheme='dark'] :global(.mantine-ScheduleEvent-eventInner) {
+  color: color-mix(in srgb, var(--event-color) 65%, var(--mantine-color-white));
+}
+
+/* The month of a phone names its days at half strength, three and a half to
+   one on the panel: they are names, and take the color of what stands back. */
+:global(.mantine-Schedule-root) :global(.mantine-MobileMonthView-mobileMonthViewWeekday) {
+  color: var(--mantine-color-dimmed);
 }

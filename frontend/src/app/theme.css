@@ -32,6 +32,55 @@
   }
 }
 
+/*
+ * Colors of Mantine as they come do not always read: small words want four and
+ * a half to one against what they lie on. Each rule carries the weight of the
+ * rules of Mantine, which name the scheme on the root, and comes after them.
+ */
+:root[data-mantine-color-scheme='light'] {
+  /* The words a step back: gray-6 is three to one on white, this is nearly six. */
+  --mantine-color-dimmed: #5c6670;
+  --mantine-color-placeholder: var(--mantine-color-gray-6);
+  /* What is wrong is said in red: red-6 is three to one, red-9 is five. */
+  --mantine-color-error: var(--mantine-color-red-9);
+  --mantine-color-red-text: var(--mantine-color-red-9);
+  /* White reads on blue-8 at five to one, and on blue-6, where Mantine fills, at three and a half. */
+  --mantine-color-blue-filled: var(--mantine-color-blue-8);
+  --mantine-color-blue-filled-hover: var(--mantine-color-blue-9);
+  --mantine-color-blue-text: var(--mantine-color-blue-8);
+  --mantine-color-anchor: var(--mantine-color-blue-8);
+  /* Done is said in green and what takes away in red: white read on green-6
+     at two and a half to one, and on red-6 at three. */
+  --mantine-color-green-filled: #237133;
+  --mantine-color-green-filled-hover: #1d602b;
+  --mantine-color-red-filled: var(--mantine-color-red-9);
+  --mantine-color-red-filled-hover: #ad2424;
+  /* The words on the light ground of a color. Mantine takes shade 9 there,
+     which stays too close to the ground for everything but pink; these read
+     on the ground and on the one it has under a pointer. */
+  --mantine-color-blue-light-color: #165a9a;
+  --mantine-color-cyan-light-color: #0a697a;
+  --mantine-color-teal-light-color: #077050;
+  --mantine-color-green-light-color: #237133;
+  --mantine-color-lime-light-color: #48730a;
+  --mantine-color-yellow-light-color: #9c5700;
+  --mantine-color-orange-light-color: #a83a0c;
+  --mantine-color-red-light-color: #ad2424;
+  --mantine-color-grape-light-color: #762b88;
+  --mantine-color-violet-light-color: #5430ad;
+  --mantine-color-indigo-light-color: #3949ab;
+}
+
+:root[data-mantine-color-scheme='dark'] {
+  /* In the dark what is a step back is a step forward: dark-2 is four to one on a card, this is above five. */
+  --mantine-color-dimmed: #a3a4a8;
+  --mantine-color-placeholder: var(--mantine-color-dark-2);
+  --mantine-color-error: var(--mantine-color-red-5);
+  /* The green of a filled button is three and a half to one here as well. */
+  --mantine-color-green-filled: #2a8040;
+  --mantine-color-green-filled-hover: #2d8543;
+}
+
 html,
 body,
 #root {

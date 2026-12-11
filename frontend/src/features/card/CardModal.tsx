@@ -5,6 +5,7 @@ import { IconArrowBackUp, IconCheck, IconDots, IconTrash, IconX } from '@tabler/
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { danger } from '@/app/theme';
 import { useCard, useDeleteCard, useMoveCardToList, useSetCardDone, useUpdateCard, type CardChange } from '@/shared/api/boardQueries';
 import { errorKey } from '@/shared/api/errors';
 import { useUsers, useZone } from '@/shared/api/queries';
@@ -187,7 +188,7 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
                 </ActionIcon>
               </Menu.Target>
               <Menu.Dropdown>
-                <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={openConfirm}>
+                <Menu.Item color={danger} leftSection={<IconTrash size={16} />} onClick={openConfirm}>
                   {t('common.delete')}
                 </Menu.Item>
               </Menu.Dropdown>

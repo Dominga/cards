@@ -5,6 +5,7 @@ import { IconDots, IconGripVertical, IconInfoCircle, IconLock, IconPlus, IconTra
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 
+import { danger } from '@/app/theme';
 import { useBoards, useDeleteBoard, useMoveBoard } from '@/shared/api/boardQueries';
 import { errorKey } from '@/shared/api/errors';
 import type { Board } from '@/shared/api/types';
@@ -139,7 +140,7 @@ function BoardRow({ board, index }: { board: Board; index: number }) {
               <Menu.Item leftSection={<IconInfoCircle size={16} />} onClick={openEdit}>
                 {t('board.about')}
               </Menu.Item>
-              <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={openConfirm}>
+              <Menu.Item color={danger} leftSection={<IconTrash size={16} />} onClick={openConfirm}>
                 {t('common.delete')}
               </Menu.Item>
             </Menu.Dropdown>

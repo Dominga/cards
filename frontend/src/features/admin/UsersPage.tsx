@@ -23,6 +23,7 @@ import { IconDots, IconEdit, IconTrash, IconUserPlus } from '@tabler/icons-react
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { danger } from '@/app/theme';
 import { errorKey, type ErrorKey } from '@/shared/api/errors';
 import { useCreateUser, useDeleteUser, useSession, useUpdateUser, useUsers } from '@/shared/api/queries';
 import type { PublicUser, UserChanges } from '@/shared/api/types';
@@ -108,7 +109,7 @@ function UserCard({ user }: { user: PublicUser }) {
             <Menu.Item leftSection={<IconEdit stroke={1.8} size={16} />} onClick={openEdit}>
               {t('common.edit')}
             </Menu.Item>
-            <Menu.Item color="red" leftSection={<IconTrash stroke={1.8} size={16} />} onClick={openConfirm}>
+            <Menu.Item color={danger} leftSection={<IconTrash stroke={1.8} size={16} />} onClick={openConfirm}>
               {t('common.delete')}
             </Menu.Item>
           </Menu.Dropdown>

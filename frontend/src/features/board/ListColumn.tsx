@@ -5,6 +5,7 @@ import { IconDots, IconListCheck, IconPaperclip, IconPencil, IconPlus, IconTrash
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { danger } from '@/app/theme';
 import { useCreateCard, useDeleteList, useRenameList } from '@/shared/api/boardQueries';
 import type { BoardList, Card } from '@/shared/api/types';
 import { Confirm } from '@/shared/components/Confirm';
@@ -110,7 +111,7 @@ export function ListColumn({ list, index }: { list: BoardList; index: number }) 
                     >
                       {t('common.edit')}
                     </Menu.Item>
-                    <Menu.Item color="red" leftSection={<IconTrash size={14} />} onClick={openConfirm}>
+                    <Menu.Item color={danger} leftSection={<IconTrash size={14} />} onClick={openConfirm}>
                       {t('common.delete')}
                     </Menu.Item>
                   </Menu.Dropdown>
