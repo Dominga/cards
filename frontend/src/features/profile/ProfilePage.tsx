@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { changeLocale, isLocale, locales } from '@/app/i18n';
 import { errorKey, type ErrorKey } from '@/shared/api/errors';
+import { AppearanceSection } from '@/features/profile/AppearanceSection';
 import { PhoneSetup } from '@/features/profile/PhoneSetup';
 import { useChangePassword, usePreferences, useSession } from '@/shared/api/queries';
 import type { Preferences } from '@/shared/api/types';
@@ -95,6 +96,8 @@ export function ProfilePage() {
           }}
         />
       </Paper>
+
+      <AppearanceSection />
 
       <Paper withBorder p="md" radius="md">
         <Title order={3} size="sm" fw={600} mb="xs">

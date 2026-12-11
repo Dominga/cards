@@ -3,8 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#228be6" />
     <meta name="description" content="Cards: семейная доска с календарём" />
+    <!-- The color scheme is set before anything is drawn: the page does not
+         flash the other theme while the app is on its way. -->
+    <script>
+      try {
+        var scheme = localStorage.getItem('mantine-color-scheme-value');
+        if (scheme !== 'light' && scheme !== 'dark') {
+          scheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-mantine-color-scheme', scheme);
+      } catch (e) {}
+    </script>
     <!-- Standalone mode when the app is added to the iOS home screen. -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />

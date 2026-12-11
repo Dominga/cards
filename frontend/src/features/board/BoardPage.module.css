@@ -28,7 +28,7 @@
   flex-direction: column;
   width: 272px;
   max-height: 100%;
-  background: var(--mantine-color-gray-light);
+  background: var(--app-lane);
   border-radius: var(--mantine-radius-md);
 }
 
@@ -75,14 +75,14 @@
 .card {
   margin-bottom: var(--mantine-spacing-sm);
   padding: 8px 10px;
-  border: 1px solid var(--mantine-color-gray-3);
+  border: 1px solid var(--app-line);
   border-radius: var(--mantine-radius-sm);
-  background: var(--mantine-color-white);
+  background: var(--app-card);
   cursor: pointer;
 }
 
 .card:hover {
-  border-color: var(--mantine-color-gray-4);
+  border-color: var(--app-line-strong);
   box-shadow: var(--mantine-shadow-xs);
 }
 

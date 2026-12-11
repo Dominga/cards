@@ -1,3 +1,37 @@
+/*
+ * The surfaces of the app, one name for both color schemes. The styles of the
+ * app use these and the variables of Mantine that follow the scheme; a shade
+ * picked by number (--mantine-color-gray-3, --mantine-color-white) stays the
+ * same in the dark and is not used.
+ */
+:root {
+  @mixin light-root {
+    /* The page, and the field a board lies on. */
+    --app-canvas: var(--mantine-color-gray-1);
+    /* The header, the bars of navigation, windows, the rows of lists. */
+    --app-panel: var(--mantine-color-white);
+    /* A column of a board. */
+    --app-lane: var(--mantine-color-gray-0);
+    /* A card on a board. */
+    --app-card: var(--mantine-color-white);
+    --app-line: var(--mantine-color-gray-3);
+    --app-line-strong: var(--mantine-color-gray-4);
+    /* The color of the header, for the bars the browser paints around the page. */
+    --app-bar: #ffffff;
+  }
+
+  @mixin dark-root {
+    /* What is closer to the user is lighter; nothing is pure black. */
+    --app-canvas: var(--mantine-color-dark-7);
+    --app-panel: var(--mantine-color-dark-6);
+    --app-lane: var(--mantine-color-dark-6);
+    --app-card: var(--mantine-color-dark-5);
+    --app-line: var(--mantine-color-dark-4);
+    --app-line-strong: var(--mantine-color-dark-3);
+    --app-bar: var(--mantine-color-dark-7);
+  }
+}
+
 html,
 body,
 #root {

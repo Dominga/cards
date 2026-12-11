@@ -9,7 +9,7 @@
 
 /* The chosen one is ringed, with a gap the color of the window. */
 .swatch[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px var(--mantine-color-body), 0 0 0 4px var(--mantine-color-gray-6);
+  box-shadow: 0 0 0 2px var(--app-panel), 0 0 0 4px var(--app-line-strong);
 }
 
 .swatch:focus-visible {

@@ -1,9 +1,9 @@
 .doneRow {
   display: flex;
   padding: var(--mantine-spacing-sm);
-  border: 1px solid var(--mantine-color-gray-3);
+  border: 1px solid var(--app-line);
   border-radius: var(--mantine-radius-sm);
-  background-color: var(--mantine-color-white);
+  background-color: var(--app-panel);
   gap: var(--mantine-spacing-xs);
   align-items: flex-start;
   justify-content: space-between;

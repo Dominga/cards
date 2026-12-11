@@ -16,6 +16,8 @@ beforeEach(() => {
 afterEach(async () => {
   vi.unstubAllGlobals();
   window.localStorage.clear();
+  // The scheme a test chose must not stay for the tests that render no provider.
+  document.documentElement.removeAttribute('data-mantine-color-scheme');
   await i18next.changeLanguage('ru');
 });
 
@@ -56,6 +58,32 @@ describe('profile page', () => {
     const [path, init] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(path).toBe('/api/v1/auth/preferences');
     expect(init.body).toBe(JSON.stringify({ locale: 'en' }));
+  });
+
+  it('changes the color scheme of this browser and keeps the choice there', async () => {
+    const fetchMock = stubApi();
+    render(<App router={createTestRouter('/profile')} queryClient={new QueryClient()} />);
+
+    await userEvent.click(await screen.findByRole('radio', { name: 'Тёмная' }));
+
+    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
+    expect(window.localStorage.getItem('mantine-color-scheme-value')).toBe('dark');
+    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#1a1b1e');
+    // The choice belongs to the browser: nothing goes to the account.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows the system again and tells the browser the color of a light header', async () => {
+    stubApi();
+    render(<App router={createTestRouter('/profile')} queryClient={new QueryClient()} />);
+
+    await userEvent.click(await screen.findByRole('radio', { name: 'Тёмная' }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'Как в системе' }));
+
+    expect(window.localStorage.getItem('mantine-color-scheme-value')).toBe('auto');
+    // The system of the tests is light: matchMedia answers no to the dark scheme.
+    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'light');
+    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff');
   });
 
   it('keeps the zone of the account', async () => {

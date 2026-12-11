@@ -9,6 +9,7 @@ import { dropSession } from '@/shared/api/queries';
 
 import { routes } from '@/app/router';
 import { theme } from '@/app/theme';
+import { ThemeColor } from '@/app/ThemeColor';
 import { UpdateBanner } from '@/app/UpdateBanner';
 
 function makeQueryClient(): QueryClient {
@@ -41,7 +42,9 @@ export function App({ router, queryClient: given }: Props) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MantineProvider theme={theme} defaultColorScheme="light">
+      {/* The scheme follows the system until the profile chooses one for this browser. */}
+      <MantineProvider theme={theme} defaultColorScheme="auto">
+        <ThemeColor />
         <Notifications position="top-center" limit={3} />
         <UpdateBanner />
         <RouterProvider router={router ?? createBrowserRouter(routes)} />

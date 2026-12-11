@@ -4,13 +4,13 @@
   align-items: center;
   padding: var(--mantine-spacing-sm);
   padding-left: 4px;
-  border: 1px solid var(--mantine-color-gray-3);
+  border: 1px solid var(--app-line);
   border-radius: var(--mantine-radius-md);
-  background-color: var(--mantine-color-white);
+  background-color: var(--app-panel);
 }
 
 .row:hover {
-  border-color: var(--mantine-color-gray-4);
+  border-color: var(--app-line-strong);
 }
 
 .grip {

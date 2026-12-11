@@ -40,7 +40,7 @@ export function LoginPage() {
   });
 
   return (
-    <Center h="100dvh" p="md" style={{ background: 'var(--mantine-color-gray-light)' }}>
+    <Center h="100dvh" p="md" style={{ background: 'var(--app-canvas)' }}>
       <Paper component="form" onSubmit={onSubmit} withBorder shadow="sm" p="lg" radius="md" maw={380} w="100%">
         <Stack gap="md">
           <Title order={2}>{t('auth.title')}</Title>

@@ -55,7 +55,7 @@
   display: block;
   aspect-ratio: 1;
   overflow: hidden;
-  border: 1px solid var(--mantine-color-gray-3);
+  border: 1px solid var(--app-line);
   border-radius: var(--mantine-radius-sm);
 }
 
