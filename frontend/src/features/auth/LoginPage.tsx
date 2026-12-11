@@ -1,4 +1,4 @@
-import { Alert, Button, Center, Paper, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Paper, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 import { errorKey, type ErrorKey } from '@/shared/api/errors';
 import { useLogin, useMeta } from '@/shared/api/queries';
+
+import { AuthFrame } from './AuthFrame';
 
 /** Where a signed-out user was heading before being sent to the login page. */
 type LoginLocationState = { from?: string };
@@ -40,7 +42,7 @@ export function LoginPage() {
   });
 
   return (
-    <Center h="100dvh" p="md" style={{ background: 'var(--app-canvas)' }}>
+    <AuthFrame>
       <Paper component="form" onSubmit={onSubmit} withBorder shadow="sm" p="lg" radius="md" maw={380} w="100%">
         <Stack gap="md">
           <Title order={2}>{t('auth.title')}</Title>
@@ -66,6 +68,6 @@ export function LoginPage() {
           </Button>
         </Stack>
       </Paper>
-    </Center>
+    </AuthFrame>
   );
 }

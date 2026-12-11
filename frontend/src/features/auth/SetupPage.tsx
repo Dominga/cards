@@ -1,4 +1,4 @@
-import { Alert, Button, Center, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
@@ -9,6 +9,8 @@ import { errorKey, type ErrorKey } from '@/shared/api/errors';
 import { applySession, useMeta } from '@/shared/api/queries';
 import { post } from '@/shared/api/client';
 import type { SessionResponse } from '@/shared/api/types';
+
+import { AuthFrame } from './AuthFrame';
 
 /** Creates the first administrator with the one-time token from the server log. */
 export function SetupPage() {
@@ -54,7 +56,7 @@ export function SetupPage() {
   });
 
   return (
-    <Center h="100dvh" p="md" style={{ background: 'var(--mantine-color-gray-light)' }}>
+    <AuthFrame>
       <Paper component="form" onSubmit={onSubmit} withBorder shadow="sm" p="lg" radius="md" maw={440} w="100%">
         <Stack gap="md">
           <Title order={2}>{t('setup.title')}</Title>
@@ -91,6 +93,6 @@ export function SetupPage() {
           </Button>
         </Stack>
       </Paper>
-    </Center>
+    </AuthFrame>
   );
 }

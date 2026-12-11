@@ -42,6 +42,13 @@ const session = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('login page', () => {
+  it('names the app above its form', async () => {
+    renderLogin();
+
+    expect(await screen.findByText('Cards')).toBeInTheDocument();
+    expect(screen.getByText('Семейная доска и календарь')).toBeInTheDocument();
+  });
+
   it('explains wrong credentials without saying which part is wrong', async () => {
     vi.stubGlobal(
       'fetch',
