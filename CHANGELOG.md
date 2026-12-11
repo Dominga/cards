@@ -51,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   menus and switches do not travel.
 - The page of the sign-in and the page of the first run name the app above
   their form, and grow instead of cutting the form on a small screen.
+- On a computer and a tablet the number of a day, in the top left corner of
+  its cell, and its room from the line on the left grow with the width of the
+  screen: the number by a third on a large one, the room from 8 px to 12.
+  The rows keep their height.
 
 ### Fixed
 

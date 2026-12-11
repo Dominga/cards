@@ -264,7 +264,7 @@ export function CalendarPage() {
           weekdayFormat,
           scrollAreaProps: { mah: MONTH_HEIGHT },
           viewSelectProps: { views: VIEWS },
-          classNames: { monthView: classes.desktop },
+          classNames: { monthView: classes.desktop, monthViewWeek: classes.week, monthViewDay: classes.day },
         }}
         weekViewProps={{
           getCurrentTime,

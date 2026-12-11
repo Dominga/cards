@@ -106,6 +106,24 @@
   color: var(--mantine-color-dimmed);
 }
 
+/* The number of a day stands in the top left corner of its cell, and both
+   it and its room from the line on the left grow with the width of the week:
+   the number up to what the circle of today holds, the room from 8 px to 12.
+   From the line above it keeps the 4 px of the library, the events of the day
+   starting right under that circle: the row keeps the height the library
+   gives it. */
+.week {
+  container-type: inline-size;
+}
+
+.day {
+  padding-inline-start: clamp(0.5rem, 0.4cqw, 0.75rem);
+}
+
+.day :global(.mantine-MonthView-monthViewDayLabel) {
+  font-size: clamp(0.875rem, calc(0.55cqw + 0.125rem), 1.125rem);
+}
+
 /* The line of the current time and the bubble that names it. The bubble is
    written in white: on red-9 it reads in both schemes, on red-7 it did not. */
 :global(.mantine-Schedule-root) {

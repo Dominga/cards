@@ -421,4 +421,19 @@ describe('calendar page', () => {
     const days = Array.from((container.querySelector('.' + classes.desktop) as Element).querySelectorAll('.mantine-MonthView-monthViewWeekday')).map((day) => day.textContent);
     expect(days).toEqual(['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье']);
   });
+
+  it('lets the number of a day and its room from the line grow with the week on a computer', async () => {
+    const { desk, container } = renderCalendar();
+    const grid = await desk();
+    await grid.findByRole('button', { name: /Кино всей семьёй/ });
+
+    // A style does both, the week being what the width is measured on: the weeks and the days carry the classes of the module, six weeks of seven days.
+    const root = container.querySelector('.' + classes.desktop) as Element;
+    const weeks = Array.from(root.querySelectorAll('.mantine-MonthView-monthViewWeek'));
+    const days = Array.from(root.querySelectorAll('.mantine-MonthView-monthViewDay'));
+    expect(weeks).toHaveLength(6);
+    expect(days).toHaveLength(42);
+    expect(weeks.every((week) => week.classList.contains(classes.week))).toBe(true);
+    expect(days.every((day) => day.classList.contains(classes.day))).toBe(true);
+  });
 });
