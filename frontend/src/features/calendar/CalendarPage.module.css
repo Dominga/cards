@@ -59,6 +59,13 @@
   outline-offset: 2px;
 }
 
+/* A pill is switched by a tap: where a finger points it is tall enough for one. */
+@media (max-width: 47.99em), (hover: none) {
+  .layer {
+    height: var(--app-touch, 2.75rem);
+  }
+}
+
 /* The color the cards have on the calendar, next to their name. */
 .cardDot {
   display: block;

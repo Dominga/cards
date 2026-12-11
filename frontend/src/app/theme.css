@@ -106,6 +106,66 @@ body {
   }
 }
 
+/* A finger is wider than a pointer. Where a finger is what points — the frame
+   of a phone, and a tablet, which has no hover — every control of Mantine that
+   is smaller than a finger is as tall as one, 44 px, where a pointer is served
+   by 30 and 36. A control reads its size from a variable it names on itself,
+   which is why these rules name its class and come after it. A compact button
+   has no height of its own and takes a least one. The styles of the app ask
+   for the same height by name, --app-touch, under the same condition. */
+@media (max-width: 47.99em), (hover: none) {
+  :root {
+    --app-touch: 2.75rem;
+  }
+
+  .mantine-Button-root {
+    min-height: var(--app-touch);
+  }
+
+  .mantine-ActionIcon-root {
+    --ai-size-xs: var(--app-touch);
+    --ai-size-sm: var(--app-touch);
+    --ai-size-md: var(--app-touch);
+    --ai-size-lg: var(--app-touch);
+  }
+
+  .mantine-CloseButton-root {
+    --cb-size-xs: var(--app-touch);
+    --cb-size-sm: var(--app-touch);
+    --cb-size-md: var(--app-touch);
+  }
+
+  /* The cross that empties a field lies inside it, under the border of the
+     field: a step smaller than the finger, or it would cover the border. */
+  .mantine-InputClearButton-root {
+    --cb-size-xs: 2.5rem;
+    --cb-size-sm: 2.5rem;
+  }
+
+  /* The eye of a password field reads its size from a name resolved above it. */
+  .mantine-PasswordInput-root,
+  .mantine-PasswordInput-visibilityToggle {
+    --psi-button-size-sm: var(--app-touch);
+  }
+
+  /* A segmented control is as tall as its padding makes it, and so is an item of a menu. */
+  .mantine-SegmentedControl-root {
+    --sc-padding-xs: 0.5rem 0.625rem;
+    --sc-padding-sm: 0.5rem 0.625rem;
+  }
+
+  .mantine-Menu-item {
+    min-height: var(--app-touch);
+  }
+
+  /* A field reads its height from its wrapper, which has a name for each size. */
+  .mantine-Input-wrapper,
+  .mantine-Input-input {
+    --input-height-xs: var(--app-touch);
+    --input-height-sm: var(--app-touch);
+  }
+}
+
 /* Paddings for the notch and the home indicator of standalone iPhones. */
 .safe-top {
   padding-top: env(safe-area-inset-top);

@@ -196,7 +196,7 @@ function AccountMenu({ name, isAdmin }: AccountMenuProps) {
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
-        <UnstyledButton aria-label={t('nav.accountMenu')}>
+        <UnstyledButton className={classes.account} aria-label={t('nav.accountMenu')}>
           <Group gap="xs" wrap="nowrap">
             <Avatar size="sm" color="blue">
               {initials(name)}

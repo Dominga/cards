@@ -17,6 +17,21 @@
   outline-offset: 2px;
 }
 
+/* A finger aims less well than a pointer: where one points, the button is
+   larger than the color it shows, around it, and the color keeps its place. */
+@media (max-width: 47.99em), (hover: none) {
+  .swatch {
+    position: relative;
+  }
+
+  .swatch::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+  }
+}
+
 /* The bar of the buttons sticks to the bottom of the window, from edge to
    edge: the body of the window has its padding, the bar takes it back on
    every side and keeps its own, under the home indicator of an iPhone as

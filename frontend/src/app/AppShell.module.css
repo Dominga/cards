@@ -50,3 +50,11 @@
 .railItem {
   height: 44px;
 }
+
+/* The one who is signed in, at the right of the header: a square the height of
+   the header has to offer on a phone, for a finger and not only for a pointer. */
+.account {
+  min-height: var(--app-touch, 2.75rem);
+  padding-inline: 4px;
+  border-radius: var(--mantine-radius-sm);
+}

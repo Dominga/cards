@@ -169,3 +169,13 @@
     scroll-snap-align: start;
   }
 }
+
+/* Where a finger points, the name of a list, which renames it and drags it,
+   is a row a finger can take. */
+@media (max-width: 47.99em), (hover: none) {
+  .columnName {
+    display: flex;
+    align-items: center;
+    min-height: var(--app-touch, 2.75rem);
+  }
+}
