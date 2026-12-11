@@ -93,9 +93,25 @@
    a style module would otherwise make a name of its own of it. */
 
 /* The calendar names the days of a weekend in red-6, which is three to one on
-   the white of the light scheme; the dark scheme can read it as it is. */
-:root[data-mantine-color-scheme='light'] :global(.mantine-Schedule-root) [data-weekend]:not([data-selected]) {
+   the white of the light scheme; the dark scheme can read it as it is. A day
+   of a neighbouring month is not red: it is a step back, as every such day. */
+:root[data-mantine-color-scheme='light'] :global(.mantine-Schedule-root) [data-weekend]:not([data-selected], [data-outside]) {
   color: var(--mantine-color-red-9);
+}
+
+/* A day of a neighbouring month is a step back, not four fifths of the way
+   away: Mantine writes it at two fifths of the color of the text, which is
+   one and a half to one on the light scheme. */
+:global(.mantine-Schedule-root) [data-outside] {
+  color: var(--mantine-color-dimmed);
+}
+
+/* The line of the current time and the bubble that names it. The bubble is
+   written in white: on red-9 it reads in both schemes, on red-7 it did not. */
+:global(.mantine-Schedule-root) {
+  --indicator-color: var(--mantine-color-red-9);
+  --resources-day-view-indicator-color: var(--mantine-color-red-9);
+  --resources-week-view-indicator-color: var(--mantine-color-red-9);
 }
 
 /* The calendar writes the title of an event in the color of the event, on a
