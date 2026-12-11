@@ -2,11 +2,13 @@
    bottom: a bar that sticks to the bottom of a scrolling box stops above the
    padding of that box. The bar of the action brings that padding with it,
    under the home indicator of an iPhone as well. The sides keep clear of a
-   notch, and the bar takes their padding back. */
+   notch, and the bar takes their padding back. The top padding is named here
+   because Mantine leaves it to the header, and the header takes no room. */
 .body {
   --side-left: calc(var(--mantine-spacing-md) + env(safe-area-inset-left));
   --side-right: calc(var(--mantine-spacing-md) + env(safe-area-inset-right));
 
+  padding-top: var(--mantine-spacing-md);
   padding-bottom: 0;
   padding-left: var(--side-left);
   padding-right: var(--side-right);
@@ -142,4 +144,15 @@
 .file:hover .fileRemove,
 .fileRemove:focus-visible {
   opacity: 1;
+}
+
+/* The header holds only the name of the card, which is told and not shown: it takes no room. */
+.header {
+  min-height: 0;
+  padding: 0;
+}
+
+/* The name has the focus when the window opens. It is a single pixel, cut out of sight; a ring around it would be a speck. */
+.name:focus {
+  outline: none;
 }

@@ -45,6 +45,18 @@ afterEach(() => {
 });
 
 describe('board page', () => {
+  it('opens a card on its name: the window is named after the card, and the focus stands on that name', async () => {
+    renderBoard();
+
+    await userEvent.click(await screen.findByText('Карточка 1'));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName('Карточка 1');
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Карточка 1'));
+    // No control of the window is run into.
+    expect(within(dialog).queryByRole('button', { name: 'Метка' })).not.toHaveFocus();
+  });
+
   it('shows the places of a board while the board is on its way', async () => {
     const board = hold();
     stubApi((path) => (path === '/api/v1/boards/1' ? board.answer : Response.json({})));

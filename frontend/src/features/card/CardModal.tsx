@@ -1,4 +1,19 @@
-import { ActionIcon, Alert, Box, Button, Grid, Group, Menu, SegmentedControl, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
+import {
+  ActionIcon,
+  Alert,
+  Box,
+  Button,
+  Grid,
+  Group,
+  Menu,
+  SegmentedControl,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  VisuallyHidden,
+} from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconArrowBackUp, IconCheck, IconDots, IconTrash, IconX } from '@tabler/icons-react';
@@ -59,7 +74,15 @@ export function CardModal({ cardId, home, problem, onClose }: Props) {
       fullScreen={narrow ?? false}
       centered={!narrow}
       withCloseButton={false}
-      classNames={{ body: classes.body }}
+      /* The window is named after its card, and opens with the focus on that
+         name: whoever hears the page learns which card opened, and the first
+         control is not run into. The header holds the name alone and takes no room. */
+      title={
+        <VisuallyHidden tabIndex={-1} data-autofocus className={classes.name}>
+          {card.data?.title ?? t('card.window')}
+        </VisuallyHidden>
+      }
+      classNames={{ body: classes.body, header: classes.header }}
       styles={{
         content: { display: 'flex', flexDirection: 'column', overflow: 'hidden' },
         body: { overflowY: 'auto' },
