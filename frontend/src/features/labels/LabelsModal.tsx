@@ -1,4 +1,4 @@
-import { ActionIcon, Button, ColorInput, Divider, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Button, ColorInput, Divider, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useDeleteLabel, useSaveLabel } from '@/shared/api/boardQueries';
 import type { Label } from '@/shared/api/types';
 import { Confirm } from '@/shared/components/Confirm';
+import { Window } from '@/shared/components/Window';
 import { labelSwatches, nextLabelColor } from '@/shared/lib/color';
 import { reportError } from '@/shared/lib/report';
 import { useBoardActions } from '@/features/board/boardContext';
@@ -38,7 +39,7 @@ export function LabelsModal({ opened, onClose, labels }: Props) {
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t('labels.title')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
+    <Window opened={opened} onClose={onClose} title={t('labels.title')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
       <Stack gap="xs">
         {labels.length === 0 && (
           <Text size="sm" c="dimmed">
@@ -82,7 +83,7 @@ export function LabelsModal({ opened, onClose, labels }: Props) {
           </Group>
         </form>
       </Stack>
-    </Modal>
+    </Window>
   );
 }
 

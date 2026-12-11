@@ -1,4 +1,4 @@
-import { Button, Center, ColorSwatch, Grid, Group, Loader, Modal, SegmentedControl, Select, Stack, Switch, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core';
+import { Button, Center, ColorSwatch, Grid, Group, Loader, SegmentedControl, Select, Stack, Switch, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core';
 import { TimeInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
@@ -17,6 +17,7 @@ import { Confirm } from '@/shared/components/Confirm';
 import { DateField } from '@/shared/components/DateFields';
 import { ErrorState } from '@/shared/components/ErrorState';
 import { UserSelect } from '@/shared/components/UserSelect';
+import { Window } from '@/shared/components/Window';
 import { colorNameKeys, labelSwatches } from '@/shared/lib/color';
 import { unionUsers } from '@/shared/lib/name';
 import { reportError } from '@/shared/lib/report';
@@ -48,7 +49,7 @@ export function EventModal({ target, onClose }: Props) {
   if (!shown) return null;
 
   return (
-    <Modal
+    <Window
       opened={target !== null}
       onClose={onClose}
       title={shown.kind === 'event' ? t('event.title') : t('event.new')}
@@ -58,7 +59,7 @@ export function EventModal({ target, onClose }: Props) {
       closeButtonProps={{ 'aria-label': t('common.close') }}
     >
       <EventForm key={keyOf(shown)} target={shown} onClose={onClose} />
-    </Modal>
+    </Window>
   );
 }
 

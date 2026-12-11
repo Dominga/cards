@@ -5,6 +5,8 @@ export const theme = createTheme({
   fontFamily:
     '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif',
   defaultRadius: 'md',
+  // Where the system asks that nothing move, a window, a menu and a switch do not travel.
+  respectReducedMotion: true,
 });
 
 /**

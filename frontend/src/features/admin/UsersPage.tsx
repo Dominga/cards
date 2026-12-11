@@ -6,7 +6,6 @@ import {
   Button,
   Group,
   Menu,
-  Modal,
   Paper,
   PasswordInput,
   SimpleGrid,
@@ -28,6 +27,7 @@ import { errorKey, type ErrorKey } from '@/shared/api/errors';
 import { useCreateUser, useDeleteUser, useSession, useUpdateUser, useUsers } from '@/shared/api/queries';
 import type { PublicUser, UserChanges } from '@/shared/api/types';
 import { ErrorState } from '@/shared/components/ErrorState';
+import { Window } from '@/shared/components/Window';
 import { initials } from '@/shared/lib/name';
 
 const usernamePattern = /^[a-z0-9][a-z0-9._@-]{2,63}$/;
@@ -61,9 +61,9 @@ export function UsersPage() {
         ))}
       </SimpleGrid>
 
-      <Modal opened={createOpened} onClose={closeCreate} title={t('users.add')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
+      <Window opened={createOpened} onClose={closeCreate} title={t('users.add')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
         <UserForm key="new" user={null} onDone={closeCreate} />
-      </Modal>
+      </Window>
     </Stack>
   );
 }
@@ -128,11 +128,11 @@ function UserCard({ user }: { user: PublicUser }) {
         </Badge>
       </Group>
 
-      <Modal opened={editOpened} onClose={closeEdit} title={t('common.edit')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
+      <Window opened={editOpened} onClose={closeEdit} title={t('common.edit')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
         <UserForm key={user.id} user={user} onDone={closeEdit} />
-      </Modal>
+      </Window>
 
-      <Modal opened={confirmOpened} onClose={closeConfirm} title={t('common.delete')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
+      <Window opened={confirmOpened} onClose={closeConfirm} title={t('common.delete')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
         <Text size="sm">
           {t('users.confirmDelete', { name: user.display_name || user.username })}
         </Text>
@@ -144,7 +144,7 @@ function UserCard({ user }: { user: PublicUser }) {
             {t('common.delete')}
           </Button>
         </Group>
-      </Modal>
+      </Window>
     </Paper>
   );
 }

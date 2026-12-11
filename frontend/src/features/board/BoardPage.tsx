@@ -1,5 +1,5 @@
 import { DragDropContext, Droppable, type DropResult } from '@hello-pangea/dnd';
-import { ActionIcon, Badge, Button, Center, Group, Loader, Menu, Modal, Stack, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Badge, Button, Center, Group, Loader, Menu, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconChecks, IconDots, IconInfoCircle, IconLock, IconPlus, IconTags, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -11,6 +11,7 @@ import { errorKey } from '@/shared/api/errors';
 import type { Board, BoardList, Card, Label } from '@/shared/api/types';
 import { ErrorState } from '@/shared/components/ErrorState';
 import { MemberAvatars } from '@/shared/components/MemberAvatars';
+import { Window } from '@/shared/components/Window';
 import { BoardForm } from '@/features/boards/BoardForm';
 import { CardModal } from '@/features/card/CardModal';
 import { LabelsModal } from '@/features/labels/LabelsModal';
@@ -160,9 +161,9 @@ function BoardHeader({ board, lists, labels, done }: HeaderProps) {
         </Group>
       </Group>
 
-      <Modal opened={about} onClose={closeAbout} title={t('board.about')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
+      <Window opened={about} onClose={closeAbout} title={t('board.about')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
         <BoardForm board={board} onSaved={closeAbout} onCancel={closeAbout} />
-      </Modal>
+      </Window>
       <LabelsModal opened={labelsOpen} onClose={closeLabels} labels={labels} />
       <DoneDrawer opened={doneOpen} onClose={closeDone} done={done} lists={lists} />
     </>

@@ -166,6 +166,26 @@ body {
   }
 }
 
+/* A window that is not the whole screen stands on the bottom edge of a phone
+   as a sheet: from side to side, its upper corners round, a strip of what is
+   under it left in sight, and room under it for the home indicator of an
+   iPhone. The window reads its place from names it sets on itself; these say
+   otherwise, and come later. */
+@media (max-width: 47.99em) {
+  .mantine-Modal-root:not([data-full-screen]) .mantine-Modal-inner {
+    --modal-inner-align: flex-end;
+    --modal-inner-x-offset: 0;
+    --modal-inner-y-offset: 0;
+  }
+
+  .mantine-Modal-root:not([data-full-screen]) .mantine-Modal-content {
+    --modal-content-flex: 0 0 100%;
+    --modal-content-max-height: calc(100dvh - 3rem);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+  }
+}
+
 /* Paddings for the notch and the home indicator of standalone iPhones. */
 .safe-top {
   padding-top: env(safe-area-inset-top);

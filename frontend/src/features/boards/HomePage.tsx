@@ -1,5 +1,5 @@
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
-import { ActionIcon, Badge, Button, Group, Menu, Modal, Paper, Stack, Text, Title } from '@mantine/core';
+import { ActionIcon, Badge, Button, Group, Menu, Paper, Stack, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconDots, IconGripVertical, IconInfoCircle, IconLock, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import type { Board } from '@/shared/api/types';
 import { Confirm, Waiting } from '@/shared/components/Confirm';
 import { ErrorState } from '@/shared/components/ErrorState';
 import { MemberAvatars } from '@/shared/components/MemberAvatars';
+import { Window } from '@/shared/components/Window';
 import { reportError } from '@/shared/lib/report';
 
 import { BoardForm } from './BoardForm';
@@ -70,7 +71,7 @@ export function HomePage() {
         </DragDropContext>
       )}
 
-      <Modal opened={creating} onClose={closeCreate} title={t('boards.add')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
+      <Window opened={creating} onClose={closeCreate} title={t('boards.add')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
         <BoardForm
           board={null}
           onSaved={(board) => {
@@ -79,7 +80,7 @@ export function HomePage() {
           }}
           onCancel={closeCreate}
         />
-      </Modal>
+      </Window>
     </Stack>
   );
 }
@@ -146,9 +147,9 @@ function BoardRow({ board, index }: { board: Board; index: number }) {
             </Menu.Dropdown>
           </Menu>
 
-          <Modal opened={editing} onClose={closeEdit} title={t('board.about')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
+          <Window opened={editing} onClose={closeEdit} title={t('board.about')} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
             <BoardForm board={board} onSaved={closeEdit} onCancel={closeEdit} />
-          </Modal>
+          </Window>
           <Confirm
             opened={confirming}
             title={t('common.delete')}

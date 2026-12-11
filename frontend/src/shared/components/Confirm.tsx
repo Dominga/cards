@@ -1,5 +1,7 @@
-import { Button, Group, Loader, Modal, Text } from '@mantine/core';
+import { Button, Group, Loader, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+
+import { Window } from '@/shared/components/Window';
 
 type Props = {
   opened: boolean;
@@ -18,7 +20,7 @@ export function Confirm({ opened, title, children, confirmLabel, danger, pending
   const { t } = useTranslation();
 
   return (
-    <Modal opened={opened} onClose={onClose} title={title} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
+    <Window opened={opened} onClose={onClose} title={title} centered size="sm" closeButtonProps={{ 'aria-label': t('common.close') }}>
       <Text size="sm" style={{ whiteSpace: 'pre-line' }}>
         {children}
       </Text>
@@ -30,7 +32,7 @@ export function Confirm({ opened, title, children, confirmLabel, danger, pending
           {confirmLabel}
         </Button>
       </Group>
-    </Modal>
+    </Window>
   );
 }
 

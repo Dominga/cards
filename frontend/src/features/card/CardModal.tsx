@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Box, Button, Center, Grid, Group, Loader, Menu, Modal, SegmentedControl, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
+import { ActionIcon, Alert, Box, Button, Center, Grid, Group, Loader, Menu, SegmentedControl, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconArrowBackUp, IconCheck, IconDots, IconTrash, IconX } from '@tabler/icons-react';
@@ -14,6 +14,7 @@ import { DateField, TimeField } from '@/shared/components/DateFields';
 import { Confirm } from '@/shared/components/Confirm';
 import { ErrorState } from '@/shared/components/ErrorState';
 import { UserSelect } from '@/shared/components/UserSelect';
+import { Window } from '@/shared/components/Window';
 import { unionUsers } from '@/shared/lib/name';
 import { reportError } from '@/shared/lib/report';
 import { inZone } from '@/shared/lib/zone';
@@ -50,7 +51,7 @@ export function CardModal({ cardId, home, problem, onClose }: Props) {
   const failure = problem ?? (card.isError ? t(errorKey(card.error)) : null);
 
   return (
-    <Modal
+    <Window
       opened={cardId !== null}
       onClose={onClose}
       size="xl"
@@ -83,7 +84,7 @@ export function CardModal({ cardId, home, problem, onClose }: Props) {
           <Loader />
         </Center>
       )}
-    </Modal>
+    </Window>
   );
 }
 
