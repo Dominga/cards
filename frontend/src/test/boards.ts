@@ -1,9 +1,20 @@
-import type { Board, BoardDetail, Card, Label } from '@/shared/api/types';
+import type { BoardDetail, BoardListItem, Card, Label } from '@/shared/api/types';
 import { admin } from './api';
 
 const now = '2026-12-10T09:00:00Z';
 
-export const board: Board = { id: 1, name: 'Семья', description: 'Покупки, дом и дела', visibility: 'all', created_at: now, members: [] };
+export const board: BoardListItem = {
+  id: 1,
+  name: 'Семья',
+  description: 'Покупки, дом и дела',
+  visibility: 'all',
+  created_at: now,
+  members: [],
+  lists: [
+    { id: 1, name: 'Покупки', open_cards: 3 },
+    { id: 2, name: 'Дом', open_cards: 0 },
+  ],
+};
 
 export const label: Label = { id: 1, name: 'Деньги', color: '#2f9e44' };
 

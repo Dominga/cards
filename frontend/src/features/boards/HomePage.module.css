@@ -1,9 +1,13 @@
+/*
+ * A board in the list is a card that says what the board holds: its name, its
+ * description, its lists with how many of their cards are open. What the card
+ * says is one link: it opens the board and drags it. The menu stands apart.
+ */
 .row {
   display: flex;
   gap: var(--mantine-spacing-sm);
-  align-items: center;
-  padding: var(--mantine-spacing-sm);
-  padding-left: 4px;
+  align-items: flex-start;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md) var(--mantine-spacing-sm) 4px;
   border: 1px solid var(--app-line);
   border-radius: var(--mantine-radius-md);
   background-color: var(--app-panel);
@@ -15,6 +19,7 @@
 
 .grip {
   flex-shrink: 0;
+  margin-top: 3px;
   color: var(--mantine-color-dimmed);
 }
 
@@ -28,7 +33,6 @@
   }
 }
 
-/* The name and the description are one link: it opens the board and drags it. */
 .text {
   flex: 1;
   min-width: 0;
@@ -38,7 +42,12 @@
   border-radius: var(--mantine-radius-sm);
 }
 
-.text:hover > span:first-child {
+/* The name gives way to the sign of a private board, and ends in an ellipsis rather than in a second line. */
+.name {
+  min-width: 0;
+}
+
+.text:hover .name {
   color: var(--mantine-color-blue-filled);
 }
 
@@ -49,4 +58,57 @@
 .text:focus-visible {
   outline: 2px solid var(--mantine-color-blue-outline);
   outline-offset: 2px;
+}
+
+/* What the board holds, and who is on it. */
+.foot {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  align-items: center;
+  margin-top: 10px;
+}
+
+/* The lists stand in two rows at the most. A name is cut short; the count of its cards never is. */
+.lists {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  max-height: 54px;
+  overflow: hidden;
+}
+
+.list {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--mantine-radius-sm);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--mantine-color-text);
+  background: var(--mantine-color-gray-light);
+}
+
+.listName {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A list with nothing open says so more quietly. */
+.list[data-empty] .count {
+  color: var(--mantine-color-dimmed);
+}
+
+.members {
+  flex-shrink: 0;
 }

@@ -35,11 +35,20 @@ export function HomeSkeleton({ head = false }: Props) {
             <div key={row} className={classes.row}>
               <Block w={12} h={18} className={classes.grip} />
               <div className={classes.text}>
-                <Block h={14} w={`${name}%`} mb={8} />
-                <Block h={12} w={`${description}%`} />
+                <Block h={16} w={`${name}%`} mb={4} />
+                <Block h={14} w={`${description}%`} />
+                {/* What the board holds: a list with how many of its cards are open, and who is on the board. */}
+                <div className={classes.foot}>
+                  <div className={classes.lists}>
+                    <Block h={24} w={72} radius="sm" />
+                    <Block h={24} w={64} radius="sm" />
+                    <Block h={24} w={88} radius="sm" />
+                  </div>
+                  <Block circle w={26} h={26} className={classes.members} />
+                </div>
               </div>
-              <Block circle w={26} h={26} />
-              <Block w={28} h={28} radius="sm" />
+              {/* The menu of the board: a sign in a square 44 px where a finger points. */}
+              <Block w={28} h={28} radius="sm" m="calc((var(--app-touch, 1.875rem) - 1.75rem) / 2)" />
             </div>
           ))}
         </Stack>

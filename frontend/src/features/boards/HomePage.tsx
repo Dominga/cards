@@ -1,5 +1,5 @@
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
-import { ActionIcon, Badge, Button, Group, Menu, Paper, Stack, Text, Title } from '@mantine/core';
+import { ActionIcon, Badge, Button, Group, Menu, Paper, Stack, Text, Title, VisuallyHidden } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconDots, IconGripVertical, IconInfoCircle, IconLock, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,7 @@ import { Link, useNavigate } from 'react-router';
 import { danger } from '@/app/theme';
 import { useBoards, useDeleteBoard, useMoveBoard } from '@/shared/api/boardQueries';
 import { errorKey } from '@/shared/api/errors';
-import type { Board } from '@/shared/api/types';
+import type { BoardListItem } from '@/shared/api/types';
 import { Confirm } from '@/shared/components/Confirm';
 import { ErrorState } from '@/shared/components/ErrorState';
 import { MemberAvatars } from '@/shared/components/MemberAvatars';
@@ -86,8 +86,16 @@ export function HomePage() {
   );
 }
 
-/** One board in the list: open it, or change and delete it from its menu. */
-function BoardRow({ board, index }: { board: Board; index: number }) {
+/** How many lists a row names: three on a phone, and six where there is room. The rest is counted. */
+const LISTS_SHOWN = 3;
+const LISTS_SHOWN_WIDE = 6;
+
+/**
+ * One board in the list: a card that says what the board holds, its lists
+ * with how many of their cards are open. What the card says opens the board
+ * and drags it; the menu beside it changes and deletes it.
+ */
+function BoardRow({ board, index }: { board: BoardListItem; index: number }) {
   const { t } = useTranslation();
   const remove = useDeleteBoard();
   const [editing, { open: openEdit, close: closeEdit }] = useDisclosure(false);
@@ -102,6 +110,11 @@ function BoardRow({ board, index }: { board: Board; index: number }) {
     }
   };
 
+  const shown = board.lists.slice(0, LISTS_SHOWN_WIDE);
+  // What a phone leaves out from among them, and what every screen leaves out.
+  const nearer = shown.length - LISTS_SHOWN;
+  const farther = board.lists.length - LISTS_SHOWN_WIDE;
+
   return (
     <Draggable draggableId={`board-${board.id}`} index={index}>
       {(provided, snapshot) => (
@@ -115,23 +128,75 @@ function BoardRow({ board, index }: { board: Board; index: number }) {
           }}
         >
           <IconGripVertical stroke={1.6} className={classes.grip} />
-          {/* The name is the handle that drags the board; a click without a drag opens it. */}
+          {/* What the card says of the board is the handle that drags it; a click without a drag opens it. */}
           <Link to={`/boards/${board.id}`} className={classes.text} {...provided.dragHandleProps} role="link">
-            <Text fw={600} lineClamp={1}>
-              {board.name}
-            </Text>
+            <Group gap={8} wrap="nowrap">
+              <Text fw={600} lineClamp={1} className={classes.name}>
+                {board.name}
+              </Text>
+              {board.visibility === 'members' && (
+                <>
+                  <Badge variant="light" color="gray" leftSection={<IconLock size={12} />} visibleFrom="sm" style={{ textTransform: 'none' }}>
+                    {t('boards.membersOnly')}
+                  </Badge>
+                  {/* On a phone the words would take the room of the name. */}
+                  <Badge variant="light" color="gray" hiddenFrom="sm" aria-label={t('boards.membersOnly')}>
+                    <IconLock size={12} />
+                  </Badge>
+                </>
+              )}
+            </Group>
             {board.description && (
-              <Text size="sm" c="dimmed" lineClamp={1}>
+              <Text size="sm" c="dimmed" lineClamp={1} mt={2}>
                 {board.description}
               </Text>
             )}
+            <div className={classes.foot}>
+              {shown.length > 0 && (
+                <div className={classes.lists}>
+                  {shown.map((list, at) => (
+                    <Text
+                      key={list.id}
+                      component="span"
+                      size="sm"
+                      className={classes.list}
+                      data-empty={list.open_cards === 0 || undefined}
+                      visibleFrom={at >= LISTS_SHOWN ? 'sm' : undefined}
+                    >
+                      <span className={classes.listName}>{list.name}</span>
+                      {/* Whoever hears the row instead of reading it is told what the number counts. */}
+                      <VisuallyHidden>
+                        , {t('boards.openCards')}: {list.open_cards}
+                      </VisuallyHidden>
+                      <span className={classes.count} aria-hidden="true">
+                        {list.open_cards}
+                      </span>
+                    </Text>
+                  ))}
+                  {nearer > 0 && (
+                    <>
+                      <Text component="span" size="sm" className={classes.list} aria-hidden="true" hiddenFrom="sm">
+                        +{nearer}
+                      </Text>
+                      <VisuallyHidden hiddenFrom="sm">{t('boards.moreLists', { count: nearer })}</VisuallyHidden>
+                    </>
+                  )}
+                  {farther > 0 && (
+                    <>
+                      <Text component="span" size="sm" className={classes.list} aria-hidden="true" visibleFrom="sm">
+                        +{farther}
+                      </Text>
+                      <VisuallyHidden visibleFrom="sm">{t('boards.moreLists', { count: farther })}</VisuallyHidden>
+                    </>
+                  )}
+                </div>
+              )}
+              <div className={classes.members}>
+                <MemberAvatars users={board.members} max={3} />
+              </div>
+            </div>
           </Link>
-          {board.visibility === 'members' && (
-            <Badge variant="light" color="gray" leftSection={<IconLock size={12} />} visibleFrom="sm">
-              {t('boards.membersOnly')}
-            </Badge>
-          )}
-          <MemberAvatars users={board.members} max={3} />
+
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
               <ActionIcon variant="subtle" color="gray" aria-label={t('nav.menu')}>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { del, get, patch, post } from './client';
-import type { Attachment, Board, BoardChanges, BoardDetail, Card, CardChanges, ChecklistItem, Label } from './types';
+import type { Attachment, Board, BoardChanges, BoardDetail, BoardListItem, Card, CardChanges, ChecklistItem, Label } from './types';
 
 // Board pages poll in the background so that changes made on another device appear by themselves.
 const POLL = 30_000;
@@ -9,7 +9,7 @@ const POLL = 30_000;
 export function useBoards() {
   return useQuery({
     queryKey: ['boards'],
-    queryFn: () => get<{ boards: Board[] }>('/boards'),
+    queryFn: () => get<{ boards: BoardListItem[] }>('/boards'),
     staleTime: 10_000,
     refetchInterval: POLL,
   });

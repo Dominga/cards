@@ -112,6 +112,55 @@ func equalInts(a, b []int64) bool {
 	return true
 }
 
+// The list of boards tells what each board holds: its lists in their order,
+// with how many of their cards are open for whoever asks. A finished card
+// counts for nobody, and a private one for its members alone.
+func TestBoardListTellsWhatBoardsHold(t *testing.T) {
+	e := newEnv(t)
+	e.setupAdmin()
+	masha := e.addMember(mashaName, "Маша")
+
+	home := e.makeBoard("Home", "Todo", "Doing")
+	e.makeBoard("Empty")
+	todo := idOf(listAt(e.detail(home), 0))
+	doing := idOf(listAt(e.detail(home), 1))
+
+	e.addCard(todo, "open for everybody")
+	// Whoever makes a card private is among its members.
+	masha.call("POST", listPath(todo)+"/cards", map[string]any{"title": "a gift", "visibility": "members"}).want(e, http.StatusCreated)
+	finished := e.addCard(doing, "finished")
+	e.call("POST", cardPath(finished)+"/done", nil).want(e, http.StatusOK)
+
+	// listCounts reads "name:open cards" of every list of the i-th board.
+	listCounts := func(body map[string]any, i int) []string {
+		t.Helper()
+		board := body["boards"].([]any)[i].(map[string]any)
+		lists, _ := board["lists"].([]any)
+		out := make([]string, 0, len(lists))
+		for _, l := range lists {
+			list := l.(map[string]any)
+			open := int64(list["open_cards"].(float64))
+			out = append(out, list["name"].(string)+":"+strconv.FormatInt(open, 10))
+		}
+		return out
+	}
+
+	// The admin is not among the members of the private card.
+	body := e.call("GET", "/api/v1/boards", nil).want(e, http.StatusOK)
+	if got := listCounts(body, 0); !equalStrings(got, []string{"Todo:1", "Doing:0"}) {
+		t.Errorf("lists of Home for the admin = %v", got)
+	}
+	if got := listCounts(body, 1); len(got) != 0 {
+		t.Errorf("lists of a board without lists = %v", got)
+	}
+
+	// Masha is: the card is open for her.
+	body = masha.call("GET", "/api/v1/boards", nil).want(e, http.StatusOK)
+	if got := listCounts(body, 0); !equalStrings(got, []string{"Todo:2", "Doing:0"}) {
+		t.Errorf("lists of Home for masha = %v", got)
+	}
+}
+
 // A family board is there for everybody; a private one only for its members.
 // Whoever makes it private is its first member, and the last one cannot leave.
 func TestBoardVisibility(t *testing.T) {

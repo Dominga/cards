@@ -162,6 +162,8 @@
     "membersOnly": "Members only",
     "members": "Members",
     "membersHint": "A private board keeps at least one member.",
+    "openCards": "open cards",
+    "moreLists": "More lists: {{count}}",
     "confirmDelete": "Delete the board “{{name}}”? Its lists and cards go with it.",
     "errors": {
       "lastMember": "A private board, card or event needs at least one member."

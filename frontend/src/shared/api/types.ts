@@ -123,6 +123,16 @@ export type Board = {
   members: PublicUser[];
 };
 
+/** A list of a board in the list of boards, with how many of its cards are open for whoever asks. */
+export type BoardListSummary = {
+  id: number;
+  name: string;
+  open_cards: number;
+};
+
+/** A board in GET /boards: the board with the lists it holds. */
+export type BoardListItem = Board & { lists: BoardListSummary[] };
+
 export type BoardList = {
   id: number;
   name: string;

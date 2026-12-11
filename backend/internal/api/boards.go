@@ -31,6 +31,20 @@ type boardJSON struct {
 	Members     []publicUser `json:"members"`
 }
 
+// listCountJSON is a list in the list of boards, with how many of its cards
+// are open for whoever asks.
+type listCountJSON struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	OpenCards int    `json:"open_cards"`
+}
+
+// boardSummaryJSON is a board in the list of boards, with the lists it holds.
+type boardSummaryJSON struct {
+	boardJSON
+	Lists []listCountJSON `json:"lists"`
+}
+
 // listJSON is a list of a board page with its open cards.
 type listJSON struct {
 	ID    int64      `json:"id"`
@@ -236,7 +250,8 @@ func (s *Server) activeMemberIDs(w http.ResponseWriter, r *http.Request, ids []i
 	return out, true
 }
 
-// listBoards answers GET /api/v1/boards.
+// listBoards answers GET /api/v1/boards: each board with the lists it holds and
+// how many of their cards are open for whoever asks.
 func (s *Server) listBoards(w http.ResponseWriter, r *http.Request) {
 	boards, err := s.store.Boards(r.Context(), current(r).ID)
 	if err != nil {
@@ -248,12 +263,25 @@ func (s *Server) listBoards(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	out := make([]boardJSON, 0, len(boards))
+	ids := make([]int64, len(boards))
+	for i, b := range boards {
+		ids[i] = b.ID
+	}
+	counts, err := s.store.ListCounts(r.Context(), current(r).ID, ids)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	out := make([]boardSummaryJSON, 0, len(boards))
 	for _, b := range boards {
-		out = append(out, toBoardJSON(b, users))
+		board := boardSummaryJSON{boardJSON: toBoardJSON(b, users), Lists: []listCountJSON{}}
+		for _, l := range counts[b.ID] {
+			board.Lists = append(board.Lists, listCountJSON{ID: l.ID, Name: l.Name, OpenCards: l.OpenCards})
+		}
+		out = append(out, board)
 	}
 	web.JSON(w, http.StatusOK, struct {
-		Boards []boardJSON `json:"boards"`
+		Boards []boardSummaryJSON `json:"boards"`
 	}{out})
 }
 

@@ -364,6 +364,50 @@ func (s *Store) Boards(ctx context.Context, userID int64) ([]*Board, error) {
 	return boards, nil
 }
 
+// ListCount is a list of a board with the number of its cards that are open
+// and that the user may see.
+type ListCount struct {
+	ID        int64
+	Name      string
+	OpenCards int
+}
+
+// ListCounts returns the lists of each of the boards, in their order, with how
+// many of their cards are open for the user: the cards of the family, and their
+// own among the cards of members. A board without lists has no entry. The
+// boards are the ones the user may see, or their cards would count for them.
+func (s *Store) ListCounts(ctx context.Context, userID int64, boardIDs []int64) (map[int64][]ListCount, error) {
+	out := make(map[int64][]ListCount, len(boardIDs))
+	if len(boardIDs) == 0 {
+		return out, nil
+	}
+	// The question mark of the count comes first in the text, before the ones of the boards.
+	args := make([]any, 0, len(boardIDs)+1)
+	args = append(args, userID)
+	for _, id := range boardIDs {
+		args = append(args, id)
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT l.id, l.board_id, l.name,
+		(SELECT count(*) FROM cards c WHERE c.list_id = l.id AND c.done_at IS NULL
+			AND (c.visibility = 'all' OR EXISTS
+				(SELECT 1 FROM card_members m WHERE m.card_id = c.id AND m.user_id = ?)))
+		FROM lists l WHERE l.board_id IN (`+placeholders(len(boardIDs))+`)
+		ORDER BY l.board_id, l.position, l.id`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("count list cards: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var list ListCount
+		var board int64
+		if err := rows.Scan(&list.ID, &board, &list.Name, &list.OpenCards); err != nil {
+			return nil, err
+		}
+		out[board] = append(out[board], list)
+	}
+	return out, rows.Err()
+}
+
 // BoardByID returns a board whoever asks: the caller checks the right to see it.
 func (s *Store) BoardByID(ctx context.Context, id int64) (*Board, error) {
 	b, err := scanBoard(s.db.QueryRowContext(ctx, `SELECT `+boardColumns+` FROM boards b WHERE b.id = ?`, id))
