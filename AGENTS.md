@@ -293,6 +293,18 @@ npm run build
   that a style module is the later word wherever both set the same property of
   one element. A module rule of a single class does not beat a Mantine rule on
   its own.
+- That order is the order inside a piece of the bundle, not between pieces:
+  the page that was built lists the pieces in an order of their own. So
+  everything of Mantine is one piece (`codeSplitting` in `vite.config.ts`). As
+  a piece of its own the calendar came before Mantine core, the reset of a
+  button that core makes stood over its rules, and the built app drew its
+  month without lines and its toolbar as plain words, where the dev server
+  drew both right. `src/build/stylesheetOrder.ts` stops a build whose page
+  lists the libraries in another order than `main.tsx` imports them. How the
+  app comes out is seen in the app that was built (`npm run build` and
+  `vite preview`), not on the dev server alone; that address keeps the build
+  it saw first in a service worker, which has to be taken away before the
+  next build is seen.
 - The app has two color schemes and follows the system until the profile
   chooses one for the browser: the script of `index.html` sets the scheme
   before the first paint, and `ThemeColor` tells the browser the color of the
@@ -331,7 +343,12 @@ npm run build
   a day of a neighbouring month the dimmed color of the scheme, where the
   calendar writes it at two fifths of the text, and gives the line of the
   current time red-9 through the variables the calendar reads on its root
-  (`--resources-*-view-indicator-color`).
+  (`--resources-*-view-indicator-color`). On a computer and a tablet the
+  number of a day grows with the width of the week (`classes.week` is the
+  container, `classes.day` names the cell), and so does its room from the
+  line on the left, as the circle of today holds and no further: above the
+  number the events of the day begin where the library puts them, and the
+  rows keep their height.
 - A CalDAV test sends the bodies a phone sends and reads the answers by the
   local names of the elements, whatever prefixes the client chose
   (`internal/caldav`). `askOwn`, `askListing` and `askOrder` are what an
