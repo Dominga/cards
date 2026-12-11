@@ -275,6 +275,30 @@ npm run build
   that a style module is the later word wherever both set the same property of
   one element. A module rule of a single class does not beat a Mantine rule on
   its own.
+- The app has two color schemes and follows the system until the profile
+  chooses one for the browser: the script of `index.html` sets the scheme
+  before the first paint, and `ThemeColor` tells the browser the color of the
+  header. The surfaces are names with a value per scheme (`--app-canvas`,
+  `--app-panel`, `--app-lane`, `--app-card`, `--app-line`; `src/app/theme.css`);
+  a shade picked by number is the same in both and is not used. A color of
+  Mantine that does not read as it comes is changed on the root that names its
+  scheme (`:root[data-mantine-color-scheme='light']`), which has the weight of
+  the rules of Mantine; a `@mixin light-root` has less. A small word wants four
+  and a half to one against what it lies on.
+- Three frames: a phone (under 48em) has its ways around as tabs at the
+  bottom, a tablet (48em to 74.99em) as a rail of icons, a computer as the full
+  bar. `AppShell` asks the width before the first paint, and the styles use the
+  same boundaries.
+- A control of Mantine reads its size from a variable it names on itself. To
+  change it, name its static class in `theme.css`, after the styles of Mantine.
+  Where a finger points (`@media (max-width: 47.99em), (hover: none)`) every
+  control is `--app-touch`, 44 px, and a module asks for it under the same
+  condition.
+- A style module that reaches into the calendar writes the class of the
+  calendar whole (`:global(.mantine-Schedule-root)`), or the module makes a
+  name of its own of it. The calendar writes the title of an event in the
+  color of the event on a tenth of it: `CalendarPage.module.css` takes the
+  title toward black, or toward white, so that it reads.
 - A CalDAV test sends the bodies a phone sends and reads the answers by the
   local names of the elements, whatever prefixes the client chose
   (`internal/caldav`). `askOwn`, `askListing` and `askOrder` are what an

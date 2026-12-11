@@ -30,7 +30,8 @@ iPhone. One Go binary, SQLite, a React single-page app installed as a PWA.
   cards with a due date show up in Reminders, and any card can be sent there.
   The phone only reads, with one exception: marking a reminder as completed
   marks the card as done.
-- Installable PWA (Add to Home Screen), Russian and English UI.
+- Installable PWA (Add to Home Screen), Russian and English UI, a light and
+  a dark theme.
 
 ## iPhone
 

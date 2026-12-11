@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A dark theme. The app follows the color scheme of the system, and the
+  profile lets a browser choose the light or the dark one; the choice belongs
+  to the browser, so a phone may be dark while a computer is light.
+- Three frames for three screens: a phone has its ways around as tabs at the
+  bottom, a tablet as a narrow rail of icons, a computer as the full bar.
+
+### Changed
+
+- The lists of a board reach the floor of the board and each scrolls inside
+  itself; on a phone a list takes the screen with the next one looking in at
+  its edge. The bar that scrolls the board sideways is thin.
+- The calendar names the days of the week with two letters on a phone and a
+  tablet, and with the whole word on a computer; its month scrolls inside
+  itself instead of taking the page down, and its layers are pills.
+- Windows on a phone: the fields write at 16 px, so that Safari does not zoom
+  into them; the buttons of an event and the action of a card stand in a bar
+  that sticks to the bottom of the window; the window of a card reads the
+  description first. On a tablet and a computer the two columns stand as they
+  did.
+- The colors of both schemes read better: the words a step back, the blue of
+  buttons and of the active tab, the green of “done”, the words on the light
+  ground of a warm color and the title of an event on the calendar now have
+  four and a half to one against what they lie on.
+- Where a finger points, on a phone and on a tablet, every control is 44 px:
+  the menus of lists and of the account, the way to add a card, the eye of a
+  password, the fields and the pills of the calendar.
+
 ## [0.1.1] - 2026-12-11
 
 ### Added
