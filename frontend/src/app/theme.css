@@ -45,6 +45,16 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Safari on an iPhone zooms into a field whose text is smaller than 16 px, and
+   stays zoomed in after it. On a phone every field writes at 16 px. The value
+   has to win over the one Mantine writes into the style of each field, hence
+   the importance. */
+@media (max-width: 47.99em) {
+  [data-size] {
+    --input-fz: var(--mantine-font-size-md) !important;
+  }
+}
+
 /* Paddings for the notch and the home indicator of standalone iPhones. */
 .safe-top {
   padding-top: env(safe-area-inset-top);
