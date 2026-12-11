@@ -28,6 +28,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
+          # The module is in backend/, and so is the file its cache is keyed on.
+          cache-dependency-path: backend/go.sum
       - uses: actions/setup-node@v7
         with:
           node-version: 22
