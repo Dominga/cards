@@ -1,3 +1,35 @@
+/* The body of the window has the padding of a window on every side but the
+   bottom: a bar that sticks to the bottom of a scrolling box stops above the
+   padding of that box. The bar of the action brings that padding with it,
+   under the home indicator of an iPhone as well. The sides keep clear of a
+   notch, and the bar takes their padding back. */
+.body {
+  --side-left: calc(var(--mantine-spacing-md) + env(safe-area-inset-left));
+  --side-right: calc(var(--mantine-spacing-md) + env(safe-area-inset-right));
+
+  padding-bottom: 0;
+  padding-left: var(--side-left);
+  padding-right: var(--side-right);
+}
+
+.action {
+  position: sticky;
+  z-index: 10;
+  bottom: 0;
+  margin: var(--mantine-spacing-md) calc(-1 * var(--side-right)) 0;
+  padding: var(--mantine-spacing-sm) var(--side-right) calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom))
+    var(--side-left);
+  background: var(--mantine-color-body);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+/* On a phone the action has the bar to itself and takes its width. */
+@media (max-width: 47.99em) {
+  .act {
+    flex: 1;
+  }
+}
+
 .top {
   flex: 1;
   min-width: 0;

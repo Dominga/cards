@@ -98,6 +98,24 @@ describe('board page', () => {
     expect(within(dialog).getByRole('combobox', { name: 'Список' })).toBeDisabled();
   });
 
+  it('reads a card in one column on a phone, and keeps its action in sight', async () => {
+    renderBoard();
+    const dialog = await openCard();
+    const done = await within(dialog).findByRole('button', { name: 'Готово' });
+
+    // What a card says, its properties, its files and its checklist are columns of their own: a phone
+    // reads them one under another, the description moved ahead by its style.
+    const parts = Array.from(dialog.querySelectorAll('.mantine-Grid-col')).map((part) => part.textContent ?? '');
+    const place = (words: string) => parts.findIndex((part) => part.includes(words));
+    expect(place('Список')).toBeLessThan(place('Описание'));
+    expect(place('Описание')).toBeLessThan(place('Вложения'));
+    expect(place('Вложения')).toBeLessThan(place('Чеклист'));
+
+    // The bar of the action closes what the window scrolls, on a phone and on a computer alike.
+    const scrolled = done.closest('.mantine-Modal-body') as HTMLElement;
+    expect(scrolled.lastElementChild).toBe(done.parentElement);
+  });
+
   it('puts a card without a day among the reminders, and takes it out again', async () => {
     // The window shows the card as the server keeps it: it answers every change with the card.
     let current: Card = fullCard;

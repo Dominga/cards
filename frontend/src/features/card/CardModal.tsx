@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Center, Grid, Group, Loader, Menu, Modal, SegmentedControl, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
+import { ActionIcon, Alert, Box, Button, Center, Grid, Group, Loader, Menu, Modal, SegmentedControl, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconArrowBackUp, IconCheck, IconDots, IconTrash, IconX } from '@tabler/icons-react';
@@ -56,15 +56,17 @@ export function CardModal({ cardId, home, problem, onClose }: Props) {
       fullScreen={narrow ?? false}
       centered={!narrow}
       withCloseButton={false}
+      classNames={{ body: classes.body }}
       styles={{
         content: { display: 'flex', flexDirection: 'column', overflow: 'hidden' },
         body: { overflowY: 'auto' },
       }}
     >
       {failure ? (
-        <Modal.Body>
+        // The body leaves its bottom edge to the bar of the action, which a message does not have.
+        <Box mb="md">
           <ErrorState message={failure} />
-        </Modal.Body>
+        </Box>
       ) : card.data && shown ? (
         <CardDetails
           key={card.data.id}
@@ -137,6 +139,7 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
   };
 
   const done = Boolean(card.done_at);
+  const updated = t('card.updated', { when: inZone(card.updated_at, zone).locale(i18n.language).format('D MMM YYYY, HH:mm') });
   // On a private board only its members can be members of a card: the others could not see it.
   const known = useUsers();
   // Those already on the card come first, so that their names are known before the users are loaded.
@@ -154,7 +157,7 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
   };
 
   return (
-    <Modal.Body className="safe-x">
+    <>
       <Stack gap="md">
         <Group justify="space-between" align="flex-start" gap="xs" wrap="nowrap">
           <div className={classes.top}>
@@ -221,7 +224,9 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
           </Alert>
         )}
 
-        <Grid gap="md">
+        {/* A tablet and a computer read two columns, the properties beside the rest. A phone reads one:
+            what the card says first, the description, then its properties, its files and its checklist. */}
+        <Grid columnGap="md" rowGap="lg">
           <Grid.Col span={{ base: 12, sm: 5 }}>
             <Stack gap="sm">
               <Select
@@ -289,50 +294,59 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
               <RepeatControl card={card} disabled={done || update.isPending} save={save} />
             </Stack>
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 7 }}>
-            <Stack gap="lg">
-              <Textarea
-                label={t('common.description')}
-                placeholder={t('card.description')}
-                autosize
-                minRows={4}
-                value={description.draft}
-                onChange={(event) => description.setDraft(event.currentTarget.value)}
-                onFocus={description.onFocus}
-                onBlur={saveDescription}
-              />
-              <Attachments card={card} boardId={boardId} />
-              <Checklist card={card} boardId={boardId} />
-            </Stack>
+          <Grid.Col span={{ base: 12, sm: 7 }} order={{ base: -1, sm: 0 }}>
+            <Textarea
+              label={t('common.description')}
+              placeholder={t('card.description')}
+              autosize
+              minRows={4}
+              value={description.draft}
+              onChange={(event) => description.setDraft(event.currentTarget.value)}
+              onFocus={description.onFocus}
+              onBlur={saveDescription}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 7 }} offset={{ base: 0, sm: 5 }}>
+            <Attachments card={card} boardId={boardId} />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 7 }} offset={{ base: 0, sm: 5 }}>
+            <Checklist card={card} boardId={boardId} />
           </Grid.Col>
         </Grid>
-
-        <Group justify="space-between" align="center">
-          {done ? (
-            <Button
-              variant="light"
-              color="green"
-              leftSection={<IconArrowBackUp size={16} />}
-              loading={setDone.isPending}
-              onClick={() => setDone.mutate(false, { onError: reportError })}
-            >
-              {t('card.reopen')}
-            </Button>
-          ) : (
-            <Button
-              color="green"
-              leftSection={<IconCheck size={16} />}
-              loading={setDone.isPending}
-              onClick={() => setDone.mutate(true, { onError: reportError })}
-            >
-              {t('card.done')}
-            </Button>
-          )}
-          <Text size="xs" c="dimmed">
-            {t('card.updated', { when: inZone(card.updated_at, zone).locale(i18n.language).format('D MMM YYYY, HH:mm') })}
-          </Text>
-        </Group>
+        {/* On a phone the action has the bar to itself; when the card was changed stands at the end of what it says. */}
+        <Text hiddenFrom="sm" size="xs" c="dimmed" ta="right">
+          {updated}
+        </Text>
       </Stack>
+
+      {/* The action stays in sight, whatever the window scrolls above it. */}
+      <Group className={classes.action} justify="space-between" align="center" gap="xs" wrap="nowrap">
+        {done ? (
+          <Button
+            className={classes.act}
+            variant="light"
+            color="green"
+            leftSection={<IconArrowBackUp size={16} />}
+            loading={setDone.isPending}
+            onClick={() => setDone.mutate(false, { onError: reportError })}
+          >
+            {t('card.reopen')}
+          </Button>
+        ) : (
+          <Button
+            className={classes.act}
+            color="green"
+            leftSection={<IconCheck size={16} />}
+            loading={setDone.isPending}
+            onClick={() => setDone.mutate(true, { onError: reportError })}
+          >
+            {t('card.done')}
+          </Button>
+        )}
+        <Text visibleFrom="sm" size="xs" c="dimmed">
+          {updated}
+        </Text>
+      </Group>
 
       <ConfirmDelete
         opened={confirming}
@@ -341,7 +355,7 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
         onClose={closeConfirm}
         onConfirm={() => void onDelete()}
       />
-    </Modal.Body>
+    </>
   );
 }
 
