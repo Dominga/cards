@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,9 +12,22 @@ import { leaveFor } from '@/shared/lib/navigation';
 // The test must stay in the page it renders.
 vi.mock('@/shared/lib/navigation', () => ({ leaveFor: vi.fn() }));
 
+// The plain answer of the setup: no screen is wide enough for anything.
+const plainMatchMedia = window.matchMedia;
+
+/** The screen is as wide as `matches` says; what else it is asked stays as it was. */
+function asWideAs(matches: (query: string) => boolean) {
+  window.matchMedia = (query: string) => {
+    const list = plainMatchMedia(query);
+    Object.defineProperty(list, 'matches', { value: matches(query) });
+    return list;
+  };
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.mocked(leaveFor).mockClear();
+  window.matchMedia = plainMatchMedia;
 });
 
 const admin: PublicUser = {
@@ -102,5 +115,35 @@ describe('routing by session', () => {
 
     await waitFor(() => expect(leaveFor).toHaveBeenCalledWith('/login'));
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/auth/logout', expect.objectContaining({ method: 'POST' }));
+  });
+});
+
+describe('the frame by the width of the screen', () => {
+  const ways = ['Доски', 'Календарь', 'Профиль', 'Пользователи'];
+
+  it('keeps the ways around at the bottom of a phone', async () => {
+    renderAt('/', metaWith(admin));
+
+    const tabs = await screen.findByRole('contentinfo');
+    for (const way of ways) expect(within(tabs).getByRole('link', { name: way })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('shows a narrow bar of icons on a tablet, each telling its way', async () => {
+    asWideAs((query) => query === '(min-width: 48em)');
+    renderAt('/', metaWith(admin));
+
+    const bar = await screen.findByRole('navigation');
+    for (const way of ways) expect(within(bar).getByRole('link', { name: way })).toBeInTheDocument();
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
+  });
+
+  it('shows the full bar with their names on a computer', async () => {
+    asWideAs(() => true);
+    renderAt('/', metaWith(admin));
+
+    const bar = await screen.findByRole('navigation');
+    for (const way of ways) expect(within(bar).getByRole('link', { name: way })).toHaveTextContent(way);
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
   });
 });

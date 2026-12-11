@@ -68,7 +68,7 @@ describe('profile page', () => {
 
     expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
     expect(window.localStorage.getItem('mantine-color-scheme-value')).toBe('dark');
-    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#1a1b1e');
+    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#242424');
     // The choice belongs to the browser: nothing goes to the account.
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

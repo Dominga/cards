@@ -1,16 +1,16 @@
 import {
   AppShell as MantineAppShell,
   Avatar,
-  Burger,
   Center,
   Group,
   Loader,
   Menu,
   NavLink,
   Text,
+  Tooltip,
   UnstyledButton,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useMediaQuery } from '@mantine/hooks';
 import {
   IconCalendar,
   IconChevronDown,
@@ -18,8 +18,9 @@ import {
   IconLogout,
   IconUser,
   IconUsers,
+  type Icon,
 } from '@tabler/icons-react';
-import { Suspense, type ReactNode } from 'react';
+import { Suspense } from 'react';
 import { NavLink as RouterNavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
@@ -29,40 +30,53 @@ import { leaveFor } from '@/shared/lib/navigation';
 
 import classes from './AppShell.module.css';
 
+/* The header and the bar of tabs are as high as each other, plus the strip a
+   standalone iPhone keeps free above and below its content. */
+const BAR = '3.5rem';
+const HEADER_HEIGHT = `calc(${BAR} + env(safe-area-inset-top))`;
+const TABS_HEIGHT = `calc(${BAR} + env(safe-area-inset-bottom))`;
+
+/** Where the ways around are: at the bottom of a phone, a narrow bar of icons on a tablet, the full bar on a computer. */
+type Placement = 'tabs' | 'rail' | 'bar';
+
+type Entry = {
+  to: string;
+  icon: Icon;
+  label: string;
+};
+
 /** Frame of the signed-in area: header, navigation and the current page. */
 export function AppShell() {
-  const [opened, { toggle, close }] = useDisclosure(false);
   const { t } = useTranslation();
   const { user } = useSession();
+  // Asked before the first paint, so that the frame is the right one from the start.
+  const wide = useMediaQuery('(min-width: 48em)', false, { getInitialValueInEffect: false });
+  const bar = useMediaQuery('(min-width: 75em)', false, { getInitialValueInEffect: false });
+  const placement: Placement = !wide ? 'tabs' : bar ? 'bar' : 'rail';
 
   return (
     <MantineAppShell
-      header={{ height: 56 }}
-      navbar={{ width: 220, breakpoint: 'sm', collapsed: { mobile: !opened } }}
-      padding="md"
+      header={{ height: HEADER_HEIGHT }}
+      navbar={wide ? { width: bar ? 240 : 72, breakpoint: 'sm', collapsed: { mobile: true } } : undefined}
+      footer={wide ? undefined : { height: TABS_HEIGHT }}
+      padding={{ base: 'sm', sm: 'md' }}
     >
-      <MantineAppShell.Header className="safe-top">
+      <MantineAppShell.Header className="safe-top safe-x">
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-          <Group gap="sm" wrap="nowrap">
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t('nav.menu')} />
-            <Text fw={600} size="lg" className={classes.brand}>
-              {t('app.name')}
-            </Text>
-          </Group>
+          <Text fw={600} size="lg" className={classes.brand}>
+            {t('app.name')}
+          </Text>
           {user && <AccountMenu name={user.display_name || user.username} isAdmin={user.is_admin} />}
         </Group>
       </MantineAppShell.Header>
 
-      <MantineAppShell.Navbar className="safe-x">
-        <MantineAppShell.Section grow p="sm">
-          <NavItem to="/" icon={<IconLayoutBoard stroke={1.6} />} label={t('nav.boards')} onClick={close} />
-          <NavItem to="/calendar" icon={<IconCalendar stroke={1.6} />} label={t('nav.calendar')} onClick={close} />
-          <NavItem to="/profile" icon={<IconUser stroke={1.6} />} label={t('nav.profile')} onClick={close} />
-          {user?.is_admin && (
-            <NavItem to="/admin/users" icon={<IconUsers stroke={1.6} />} label={t('nav.users')} onClick={close} />
-          )}
-        </MantineAppShell.Section>
-      </MantineAppShell.Navbar>
+      {wide && (
+        <MantineAppShell.Navbar className="safe-x">
+          <MantineAppShell.Section grow p="sm">
+            <Navigation placement={placement} />
+          </MantineAppShell.Section>
+        </MantineAppShell.Navbar>
+      )}
 
       <MantineAppShell.Main>
         {/* A page that comes in a piece of its own is awaited here, inside its frame. */}
@@ -70,6 +84,12 @@ export function AppShell() {
           <Outlet />
         </Suspense>
       </MantineAppShell.Main>
+
+      {!wide && (
+        <MantineAppShell.Footer className={`safe-bottom ${classes.tabs}`}>
+          <Navigation placement="tabs" />
+        </MantineAppShell.Footer>
+      )}
     </MantineAppShell>
   );
 }
@@ -84,26 +104,66 @@ function PageLoader() {
   );
 }
 
-type NavItemProps = {
-  to: string;
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
+/** The ways around, each in the shape its place needs. */
+function Navigation({ placement }: { placement: Placement }) {
+  const { t } = useTranslation();
+  const { user } = useSession();
+  const entries: Entry[] = [
+    { to: '/', icon: IconLayoutBoard, label: t('nav.boards') },
+    { to: '/calendar', icon: IconCalendar, label: t('nav.calendar') },
+    { to: '/profile', icon: IconUser, label: t('nav.profile') },
+  ];
+  if (user?.is_admin) entries.push({ to: '/admin/users', icon: IconUsers, label: t('nav.users') });
+
+  return entries.map((entry) => <NavEntry key={entry.to} entry={entry} placement={placement} />);
+}
+
+type NavEntryProps = {
+  entry: Entry;
+  placement: Placement;
 };
 
-/** A navigation entry; "/" is active only for itself, the rest also for their sub-pages. */
-function NavItem({ to, icon, label, onClick }: NavItemProps) {
+/** One way around. "/" is active only for itself, the rest also for their sub-pages. */
+function NavEntry({ entry, placement }: NavEntryProps) {
   const { pathname } = useLocation();
-  const active = to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`);
+  const active = entry.to === '/' ? pathname === '/' : pathname === entry.to || pathname.startsWith(`${entry.to}/`);
+  const icon = <entry.icon stroke={1.6} />;
+  const current = active ? 'page' : undefined;
 
+  if (placement === 'tabs') {
+    return (
+      <RouterNavLink to={entry.to} className={`${classes.tab} ${active ? classes.tabActive : ''}`} aria-current={current}>
+        {icon}
+        <span className={classes.tabLabel}>{entry.label}</span>
+      </RouterNavLink>
+    );
+  }
+  // The narrow bar has no room for words: the name is told to whoever needs it said.
+  if (placement === 'rail') {
+    return (
+      <Tooltip label={entry.label} position="right" withArrow>
+        <NavLink
+          component={RouterNavLink}
+          to={entry.to}
+          aria-label={entry.label}
+          aria-current={current}
+          leftSection={icon}
+          active={active}
+          variant="subtle"
+          className={classes.railItem}
+          style={{ justifyContent: 'center', paddingInline: 0 }}
+        />
+      </Tooltip>
+    );
+  }
   return (
     <NavLink
       component={RouterNavLink}
-      to={to}
-      label={label}
+      to={entry.to}
+      label={entry.label}
       leftSection={icon}
       active={active}
-      onClick={onClick}
+      aria-current={current}
       variant="subtle"
       mb={4}
     />

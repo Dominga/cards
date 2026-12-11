@@ -1,3 +1,52 @@
 .brand {
   white-space: nowrap;
 }
+
+/* The ways around at the bottom of a phone: as many equal tabs as there are. */
+.tabs {
+  display: flex;
+  background: var(--app-panel);
+}
+
+.tab {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 2px;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.tab:hover {
+  color: var(--mantine-color-text);
+  background: var(--mantine-color-gray-light);
+}
+
+.tab.tabActive {
+  color: var(--mantine-color-blue-text);
+  font-weight: 600;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--mantine-color-blue-outline);
+  outline-offset: -2px;
+}
+
+.tabLabel {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An icon in the narrow bar of a tablet: a square the size of a finger. */
+.railItem {
+  height: 44px;
+}
