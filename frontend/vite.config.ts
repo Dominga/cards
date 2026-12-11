@@ -1,9 +1,13 @@
 /// <reference types="vitest/config" />
+import { readFile } from 'node:fs/promises';
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig, type Plugin } from 'vite';
+
+import { stylesheetOrderProblem } from './src/build/stylesheetOrder.ts';
 
 // The backend the dev server talks to; override with CARDS_DEV_API.
 const API_TARGET = new URL(process.env.CARDS_DEV_API ?? 'http://127.0.0.1:8620');
@@ -81,10 +85,30 @@ function davRootProxy(): Plugin {
   };
 }
 
+// The pieces of a bundle are not listed in the page in the order of the
+// imports, and a library that is imported later must come later, where its
+// rules stand on those of the one before it. The build reads the page it
+// made and stops when they stand the other way round.
+function stylesheetOrder(): Plugin {
+  let page = '';
+  return {
+    name: 'cards:stylesheet-order',
+    apply: 'build',
+    configResolved(config) {
+      page = resolve(config.root, config.build.outDir, 'index.html');
+    },
+    async closeBundle() {
+      const problem = stylesheetOrderProblem(await readFile(page, 'utf8'));
+      if (problem) this.error(problem);
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
     davRootProxy(),
+    stylesheetOrder(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['icons/favicon.svg'],
@@ -142,16 +166,15 @@ export default defineConfig({
       output: {
         // The libraries come in pieces of their own: a piece changes with a
         // release of its library, not with every change of the app, and stays
-        // in the cache of a phone in between.
+        // in the cache of a phone in between. Everything of Mantine is one
+        // piece, the calendar with the library of its rules included. Inside
+        // a piece the styles stand in the order of the imports, so the
+        // calendar comes after the reset of a button that Mantine core makes;
+        // as a piece of its own it came before it in the page.
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
-            { name: 'mantine', test: /node_modules[\\/]@mantine[\\/]/ },
-            {
-              name: 'schedule',
-              test: /node_modules[\\/](@mantine[\\/]schedule|rrule|rrule-go)[\\/]/,
-              priority: 10,
-            },
+            { name: 'mantine', test: /node_modules[\\/](@mantine[\\/]|rrule[\\/])/ },
           ],
         },
       },

@@ -60,6 +60,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the calendar the days of the neighbouring months and the bubble that
   names the current time have four and a half to one against what they lie
   on, as every small word of the app has.
+- The calendar as the built app drew it, and the dev server did not: its
+  month had no lines, and "Today", "Agenda" and the names of the views stood
+  as plain words, with nothing to say which view was chosen. The pieces of
+  the bundle came to the page in an order of their own, and the reset of a
+  button that Mantine core makes stood over the rules of the calendar.
+  Everything of Mantine is one piece now, and a build stops when its page
+  lists the libraries in another order than `main.tsx` imports them.
 
 ## [0.1.1] - 2026-12-11
 
