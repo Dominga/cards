@@ -75,9 +75,7 @@ function EventForm({ target, onClose }: { target: EventTarget; onClose: () => vo
         <Loader />
       </Center>
     ) : (
-      <Modal.Body>
-        <ErrorState message={t(errorKey(event.error))} />
-      </Modal.Body>
+      <ErrorState message={t(errorKey(event.error))} />
     );
   }
   return <EventFields key={event.data.id} event={event.data} onClose={onClose} />;
@@ -175,7 +173,7 @@ function EventFields({ event, draft, onClose }: FieldProps) {
   ];
 
   return (
-    <Modal.Body>
+    <>
       <form onSubmit={onSubmit}>
         <Stack gap="sm">
           <TextInput
@@ -262,27 +260,29 @@ function EventFields({ event, draft, onClose }: FieldProps) {
               <UserSelect users={candidates} label={t('boards.members')} mt="xs" {...form.getInputProps('members')} />
             )}
           </div>
-          <Group justify={event ? 'space-between' : 'flex-end'} mt="sm">
-            {event && (
-              <Button variant="subtle" color="red" leftSection={<IconTrash size={16} />} onClick={openConfirm}>
-                {t('common.delete')}
-              </Button>
-            )}
-            <Group gap="xs">
-              <Button variant="default" onClick={onClose}>
-                {t('common.cancel')}
-              </Button>
-              <Button type="submit" loading={create.isPending || update.isPending}>
-                {event ? t('common.save') : t('common.add')}
-              </Button>
-            </Group>
-          </Group>
           {event && (
             <Text size="xs" c="dimmed">
               {t('event.updated', { when: inZone(event.updated_at, zone).locale(i18n.language).format('D MMM YYYY, HH:mm') })}
             </Text>
           )}
         </Stack>
+        {/* The buttons stay in sight, whatever the window scrolls above them. */}
+        <Group className={classes.actions} justify={event ? 'space-between' : 'flex-end'}>
+          {/* On a phone the three buttons share one row: the word of this one does not fit, the name is still told. */}
+          {event && (
+            <Button variant="subtle" color="red" aria-label={t('common.delete')} leftSection={<IconTrash size={16} />} onClick={openConfirm}>
+              <span className={classes.deleteWord}>{t('common.delete')}</span>
+            </Button>
+          )}
+          <Group gap="xs">
+            <Button variant="default" onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" loading={create.isPending || update.isPending}>
+              {event ? t('common.save') : t('common.add')}
+            </Button>
+          </Group>
+        </Group>
       </form>
 
       <Confirm
@@ -296,7 +296,7 @@ function EventFields({ event, draft, onClose }: FieldProps) {
       >
         {t('event.confirmDelete', { name: event?.title ?? '' })}
       </Confirm>
-    </Modal.Body>
+    </>
   );
 }
 

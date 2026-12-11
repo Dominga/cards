@@ -285,6 +285,18 @@ describe('calendar page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('keeps the buttons of an event after its fields', async () => {
+    renderCalendar('/calendar?event=2');
+    const dialog = await screen.findByRole('dialog', { name: 'Событие' });
+    const title = await within(dialog).findByRole('textbox', { name: 'Название' });
+
+    // The bar of the buttons closes the form: a window that scrolls does it above the bar. On a phone the
+    // delete button shows its icon alone; the screen reader is still told the word.
+    const bar = (title.closest('form') as HTMLFormElement).lastElementChild as HTMLElement;
+    expect(within(bar).getAllByRole('button').map((button) => button.textContent)).toEqual(['Удалить', 'Отмена', 'Сохранить']);
+    expect(within(bar).getByRole('button', { name: 'Удалить' })).toBeInTheDocument();
+  });
+
   it('starts an event from a time slot of the week', async () => {
     const { fetchMock, desk } = renderCalendar();
 

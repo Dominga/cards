@@ -16,3 +16,26 @@
   outline: 2px solid var(--mantine-color-blue-outline);
   outline-offset: 2px;
 }
+
+/* The bar of the buttons sticks to the bottom of the window, from edge to
+   edge: the body of the window has its padding, the bar takes it back on
+   every side and keeps its own, under the home indicator of an iPhone as
+   well. What scrolls under it is a field; the labels of a segmented control
+   stand on their own layer, so the bar has to stand above them. */
+.actions {
+  position: sticky;
+  z-index: 10;
+  bottom: 0;
+  margin: var(--mantine-spacing-sm) calc(-1 * var(--mantine-spacing-md)) calc(-1 * var(--mantine-spacing-md));
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md) calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom));
+  background: var(--mantine-color-body);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+/* On a phone the three buttons share one row; the word of the delete button
+   does not fit next to the others, its icon stays. */
+@media (max-width: 47.99em) {
+  .deleteWord {
+    display: none;
+  }
+}
