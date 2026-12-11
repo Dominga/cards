@@ -7,12 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
+### Changed
+
+- The project is published on GitHub, and the Go module carries the address of
+  its repository there, `github.com/Dominga/cards`.
+- The screenshots of both READMEs show the app as it looks since 0.2.0.
+
 ### Fixed
 
 - On a tablet and a computer the window of a card keeps the description, the
   files and the checklist in the column beside the properties, one under
   another. They stood in rows under all the properties, and the column beside
   them was empty below the description.
+
+### Known issues
+
+- The time zone of an account has not been tried on a real iPhone at the
+  time of this release.
+- A window of a phone that comes up from the bottom edge is tried in a
+  browser at the width of a phone, not on a real iPhone at the time of this
+  release.
+- In a window less than about 830 px high, as on many laptops, the bottom of
+  a month is cut off and the wheel does not reach it: the month does not fit
+  in the place it has and does not scroll inside itself. At about 730 px and
+  less the last week is not seen at all. A taller window shows the whole
+  month.
 
 ## [0.2.0] - 2026-12-12
 
