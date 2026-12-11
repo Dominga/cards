@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On a tablet and a computer the window of a card keeps the description, the
+  files and the checklist in the column beside the properties, one under
+  another. They stood in rows under all the properties, and the column beside
+  them was empty below the description.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

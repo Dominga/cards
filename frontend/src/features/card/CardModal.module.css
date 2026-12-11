@@ -32,6 +32,52 @@
   }
 }
 
+/* What a card says and what it has. A phone reads one column, the description
+   first, and then the properties, the files and the checklist. A tablet and a
+   computer read two: the properties alone on the left, and on the right the
+   description, the files and the checklist one under another, each where its
+   own height puts it and not under the tallest of the left. On a phone the
+   box of the right column is no box (`display: contents`), so that the
+   properties can stand between its parts. */
+.columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+}
+
+.rest {
+  display: contents;
+}
+
+.description {
+  order: -1;
+}
+
+@media (min-width: 48em) {
+  .columns {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--mantine-spacing-md);
+  }
+
+  .properties {
+    flex: 5 1 0;
+    min-width: 0;
+  }
+
+  .rest {
+    display: flex;
+    flex: 7 1 0;
+    flex-direction: column;
+    gap: var(--mantine-spacing-lg);
+    min-width: 0;
+  }
+
+  .description {
+    order: 0;
+  }
+}
+
 .top {
   flex: 1;
   min-width: 0;

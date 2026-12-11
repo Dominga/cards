@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App';
 import { createTestRouter } from '@/app/router';
+import cardClasses from '@/features/card/CardModal.module.css';
 import type { Attachment, Card } from '@/shared/api/types';
 import { card, detail, fullCard } from '@/test/boards';
 import { headerOf, hold, meta, stubApi } from '@/test/api';
@@ -151,13 +152,17 @@ describe('board page', () => {
     const dialog = await openCard();
     const done = await within(dialog).findByRole('button', { name: 'Готово' });
 
-    // What a card says, its properties, its files and its checklist are columns of their own: a phone
-    // reads them one under another, the description moved ahead by its style.
-    const parts = Array.from(dialog.querySelectorAll('.mantine-Grid-col')).map((part) => part.textContent ?? '');
-    const place = (words: string) => parts.findIndex((part) => part.includes(words));
-    expect(place('Список')).toBeLessThan(place('Описание'));
-    expect(place('Описание')).toBeLessThan(place('Вложения'));
-    expect(place('Вложения')).toBeLessThan(place('Чеклист'));
+    // What a card says, its properties, its files and its checklist: the properties in a box of their own, the rest in a box that is no box
+    // on a phone, so that the description can be moved ahead of the properties by its style. A tablet and a computer make that box the
+    // column beside the properties.
+    const columns = dialog.querySelector('.' + cardClasses.columns) as HTMLElement;
+    const [properties, rest] = Array.from(columns.children);
+    expect(properties.classList.contains(cardClasses.properties)).toBe(true);
+    expect(rest.classList.contains(cardClasses.rest)).toBe(true);
+    const [description, files, checklist] = Array.from(rest.children);
+    expect(description.classList.contains(cardClasses.description)).toBe(true);
+    expect(files.textContent).toContain('Вложения');
+    expect(checklist.textContent).toContain('Чеклист');
 
     // The bar of the action closes what the window scrolls, on a phone and on a computer alike.
     const scrolled = done.closest('.mantine-Modal-body') as HTMLElement;

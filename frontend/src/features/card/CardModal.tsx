@@ -250,8 +250,8 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
 
         {/* A tablet and a computer read two columns, the properties beside the rest. A phone reads one:
             what the card says first, the description, then its properties, its files and its checklist. */}
-        <Grid columnGap="md" rowGap="lg">
-          <Grid.Col span={{ base: 12, sm: 5 }}>
+        <div className={classes.columns}>
+          <div className={classes.properties}>
             <Stack gap="sm">
               <Select
                 label={t('card.list')}
@@ -317,26 +317,24 @@ function CardDetails({ card, boardId, board, lists, labels, onClose }: DetailPro
               />
               <RepeatControl card={card} disabled={done || update.isPending} save={save} />
             </Stack>
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 7 }} order={{ base: -1, sm: 0 }}>
-            <Textarea
-              label={t('common.description')}
-              placeholder={t('card.description')}
-              autosize
-              minRows={4}
-              value={description.draft}
-              onChange={(event) => description.setDraft(event.currentTarget.value)}
-              onFocus={description.onFocus}
-              onBlur={saveDescription}
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 7 }} offset={{ base: 0, sm: 5 }}>
+          </div>
+          <div className={classes.rest}>
+            <div className={classes.description}>
+              <Textarea
+                label={t('common.description')}
+                placeholder={t('card.description')}
+                autosize
+                minRows={4}
+                value={description.draft}
+                onChange={(event) => description.setDraft(event.currentTarget.value)}
+                onFocus={description.onFocus}
+                onBlur={saveDescription}
+              />
+            </div>
             <Attachments card={card} boardId={boardId} />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 7 }} offset={{ base: 0, sm: 5 }}>
             <Checklist card={card} boardId={boardId} />
-          </Grid.Col>
-        </Grid>
+          </div>
+        </div>
         {/* On a phone the action has the bar to itself; when the card was changed stands at the end of what it says. */}
         <Text hiddenFrom="sm" size="xs" c="dimmed" ta="right">
           {updated}
