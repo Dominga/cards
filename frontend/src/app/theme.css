@@ -46,11 +46,13 @@ body {
 }
 
 /* Safari on an iPhone zooms into a field whose text is smaller than 16 px, and
-   stays zoomed in after it. On a phone every field writes at 16 px. The value
-   has to win over the one Mantine writes into the style of each field, hence
-   the importance. */
+   stays zoomed in after it. On a phone the small fields write at 16 px; a
+   field that is larger, the title of a card, keeps its size. The value has
+   to win over the one Mantine writes into the style of each field, hence the
+   importance. */
 @media (max-width: 47.99em) {
-  [data-size] {
+  [data-size='xs'],
+  [data-size='sm'] {
     --input-fz: var(--mantine-font-size-md) !important;
   }
 }
