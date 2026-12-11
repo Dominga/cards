@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the browser, so a phone may be dark while a computer is light.
 - Three frames for three screens: a phone has its ways around as tabs at the
   bottom, a tablet as a narrow rail of icons, a computer as the full bar.
+- What stands while something is on its way, instead of a spinner: the frame
+  with its ways around and the page the address names while the session is
+  asked for, the lanes of a board, the rows of the boards, the cards of the
+  users, the form of a card and of an event, each in gray places where the
+  real things will stand. The places do not stir where the system asks that
+  nothing move.
 
 ### Changed
 
@@ -35,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Where a finger points, on a phone and on a tablet, every control is 44 px:
   the menus of lists and of the account, the way to add a card, the eye of a
   password, the fields and the pills of the calendar.
+- A window on a phone comes up from the bottom edge, where the thumb is, and
+  a window that is not the whole screen stands there as a sheet, with its
+  upper corners round. Where the system asks that nothing move, windows,
+  menus and switches do not travel.
 
 ## [0.1.1] - 2026-12-11
 

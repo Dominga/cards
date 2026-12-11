@@ -266,6 +266,11 @@ npm run build
   `closeButtonProps`, a password field a named `visibilityToggleButtonProps`.
   The remove button of a chosen pill is hidden from assistive technology by
   design; Backspace in the field takes the last value off.
+- A window of the app is `Window` from `@/shared/components/Window`, never the
+  `Modal` of Mantine. On a phone it comes up from the bottom edge, and a
+  window that is not the whole screen stands there as a sheet, which is style
+  in `theme.css`. Where the system asks that nothing move nothing travels:
+  the theme has `respectReducedMotion`, and a `Block` does not stir.
 - A control of Mantine can come without a name: the day field is a button that
   says only what day it holds (it gets `aria-label` and a named
   `clearButtonProps`), and the arrows of a `NumberInput` are hidden where they
@@ -289,6 +294,17 @@ npm run build
   bottom, a tablet (48em to 74.99em) as a rail of icons, a computer as the full
   bar. `AppShell` asks the width before the first paint, and the styles use the
   same boundaries.
+- While something is on its way its places stand in gray, never a spinner:
+  `Block`, `Loading` and `FieldSkeleton` from `@/shared/components/Skeletons`,
+  and one skeleton per page next to it (`BoardSkeleton`, `HomeSkeleton`, ...),
+  made of the classes of the page it stands for. `Loading` is one
+  `role="status"` that says "Loading..." and keeps the shapes from assistive
+  technology. `PageSkeleton` picks the page by the address, for a page that
+  comes in a piece of its own and inside `FrameSkeleton`, the frame while the
+  session is on its way; its bars and ways take the place and the size of the
+  real ones, so that nothing moves when they arrive. A skeleton is sized from
+  what it stands for, measured in the browser, and a control of it is
+  `var(--app-touch, ...)` where a finger points.
 - A control of Mantine reads its size from a variable it names on itself. To
   change it, name its static class in `theme.css`, after the styles of Mantine.
   Where a finger points (`@media (max-width: 47.99em), (hover: none)`) every
