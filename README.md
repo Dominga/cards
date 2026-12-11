@@ -92,12 +92,12 @@ The server copies its database once a day into `CARDS_DATA_DIR/backup` and
 keeps the last `CARDS_BACKUP_KEEP` copies, 14 by default; on the server
 `sudo -u cards /opt/cards/cards backup` makes one by hand. The step-by-step
 guide, with the certificate, the recovery from a copy and the diagnostics, is
-`docs/deploy.md` (Russian).
+`docs/deploy.en.md`.
 
 Behind a reverse proxy that already ends TLS, such as the central nginx of a
 home network or a panel: `sudo ./install.sh --domain cards.example.com
 --behind-proxy`, and the proxy sends everything of the domain to port 80 of
-the host. `docs/deploy.md` says what it has to pass.
+the host. `docs/deploy.en.md` says what it has to pass.
 
 ## Configuration
 
@@ -117,15 +117,16 @@ Every setting is an environment variable:
 
 ## Documentation
 
-The documents are in Russian:
+Each document is in English and in Russian (`deploy.en.md` beside `deploy.md`
+in `docs/`):
 
-- [Architecture](docs/architecture.md): what stands where, the data model, how
-  the pieces work together.
-- [Access and permissions](docs/access.md): accounts, sessions, who sees what
-  and who may change it.
-- [CalDAV](docs/caldav.md): what the phone sees and may change, and what a
+- [Architecture](docs/architecture.en.md): what stands where, the data model,
+  how the pieces work together.
+- [Access and permissions](docs/access.en.md): accounts, sessions, who sees
+  what and who may change it.
+- [CalDAV](docs/caldav.en.md): what the phone sees and may change, and what a
   proxy has to pass.
-- [Installation and updates](docs/deploy.md): the server, the certificate,
+- [Installation and updates](docs/deploy.en.md): the server, the certificate,
   the copies of the database and the recovery from one.
 
 ## License

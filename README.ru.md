@@ -117,6 +117,9 @@ sudo infra/prod/install.sh --domain cards.example.com   # один раз, на 
 
 ## Документация
 
+Документы есть на русском и на английском (`deploy.en.md` рядом с `deploy.md`
+в `docs/`):
+
 - [Архитектура](docs/architecture.md) — из чего состоит Cards, модель данных,
   как части работают вместе.
 - [Доступ и права](docs/access.md) — аккаунты, сессии, кто что видит и кто

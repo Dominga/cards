@@ -1,5 +1,7 @@
 # Архитектура
 
+[In English](architecture.en.md)
+
 ## Состав
 
 ```

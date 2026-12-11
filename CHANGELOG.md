@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The four documents of `docs/` in English (`architecture.en.md`,
+  `access.en.md`, `caldav.en.md`, `deploy.en.md`) beside the Russian ones.
+  Every document names its other language at the top, and each README links
+  to the documents in its own language.
+
 ## [0.2.1] - 2026-12-12
 
 ### Changed

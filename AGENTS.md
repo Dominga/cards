@@ -14,7 +14,8 @@ there is no Docker in production.
 - Production configs: `infra/prod/` — systemd unit, the files of the nginx
   site, install script.
   `deploy.sh` in the root of the repository puts a build on the server.
-- Design docs: `docs/` (Russian).
+- Design docs: `docs/`, each in Russian (`name.md`) and in English
+  (`name.en.md`).
 
 The Go module path is `github.com/Dominga/cards`: the repository is published
 on GitHub under that address, and its `main` branch and its tags go there.
@@ -26,7 +27,9 @@ on GitHub under that address, and its `main` branch and its tags go there.
 - UI: Russian is the default locale and English is complete as well. Every
   user-facing string goes through i18n (`frontend/src/locales/ru.json` and
   `en.json`); never hard-code UI text in a component.
-- `docs/` and `README.ru.md` are Russian, `README.md` is English.
+- Each document of `docs/` comes in Russian (`name.md`) and in English
+  (`name.en.md`), and both say the same: a change to one is made in the
+  other. `README.ru.md` is Russian, `README.md` is English.
 
 ## Publication rule
 
