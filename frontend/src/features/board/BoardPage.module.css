@@ -1,9 +1,10 @@
-/* The board fills the height below the header of the app; the lists scroll sideways. */
+/* The board fills the height between the header of the app and the tabs of a
+   phone; the lists scroll sideways, each of them inside. */
 .page {
   display: flex;
   flex-direction: column;
   min-height: 440px;
-  height: calc(100dvh - var(--app-shell-header-height, 56px) - 2 * var(--mantine-spacing-md));
+  height: calc(100dvh - var(--app-shell-header-height, 56px) - var(--app-shell-footer-height, 0px) - 2 * var(--app-shell-padding, 1rem));
 }
 
 .headText {
@@ -11,15 +12,49 @@
   min-width: 0;
 }
 
+/* The lists stretch to the floor of the board, as lanes do. */
 .lists {
   display: flex;
   flex: 1;
   gap: var(--mantine-spacing-sm);
-  align-items: flex-start;
+  align-items: stretch;
   min-height: 0;
   padding-bottom: var(--mantine-spacing-xs);
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-line-strong) transparent;
+}
+
+.lists::-webkit-scrollbar,
+.cards::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.lists::-webkit-scrollbar-thumb,
+.cards::-webkit-scrollbar-thumb {
+  background: var(--app-line-strong);
+  border-radius: 4px;
+}
+
+.lists::-webkit-scrollbar-track,
+.cards::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* A finger scrolls the board: a bar would only be in its way. */
+@media (hover: none) {
+  .lists,
+  .cards {
+    scrollbar-width: none;
+  }
+
+  .lists::-webkit-scrollbar,
+  .cards::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .column {
@@ -65,6 +100,9 @@
   min-height: 44px;
   padding: 2px 8px 4px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-line-strong) transparent;
 }
 
 .cardsDropping {
@@ -108,10 +146,26 @@
   width: 272px;
 }
 
-@media (max-width: 48rem) {
+/* A tablet is narrower than a computer: its columns give way a little, three of them stay in sight. */
+@media (min-width: 48em) and (max-width: 74.99em) {
   .column,
   .addList {
-    flex-basis: min(82vw, 300px);
-    width: min(82vw, 300px);
+    flex-basis: clamp(240px, 30vw, 290px);
+    width: clamp(240px, 30vw, 290px);
+  }
+}
+
+/* On a phone a list takes the screen with the next one looking in at its edge;
+   a swipe lets go at a list, not between two. */
+@media (max-width: 47.99em) {
+  .lists {
+    scroll-snap-type: x proximity;
+  }
+
+  .column,
+  .addList {
+    flex-basis: calc(100% - 3.5rem);
+    width: calc(100% - 3.5rem);
+    scroll-snap-align: start;
   }
 }
