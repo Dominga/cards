@@ -10,7 +10,7 @@ import (
 
 	ics "github.com/emersion/go-ical"
 
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/store"
 )
 
 const (

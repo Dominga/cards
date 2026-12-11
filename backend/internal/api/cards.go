@@ -9,9 +9,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"cards/internal/recur"
-	"cards/internal/store"
-	"cards/internal/web"
+	"github.com/Dominga/cards/internal/recur"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
 )
 
 // labelJSON is a label of a board.

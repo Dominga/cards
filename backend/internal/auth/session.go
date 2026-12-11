@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"cards/internal/store"
-	"cards/internal/web"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
 )
 
 // CookieName is the session cookie.

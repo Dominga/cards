@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"cards/internal/auth"
-	"cards/internal/config"
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/auth"
+	"github.com/Dominga/cards/internal/config"
+	"github.com/Dominga/cards/internal/store"
 )
 
 const (

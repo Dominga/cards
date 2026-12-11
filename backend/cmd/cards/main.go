@@ -15,12 +15,12 @@ import (
 	"strings"
 	"syscall"
 
-	"cards/internal/app"
-	"cards/internal/auth"
-	"cards/internal/backup"
-	"cards/internal/calcheck"
-	"cards/internal/config"
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/app"
+	"github.com/Dominga/cards/internal/auth"
+	"github.com/Dominga/cards/internal/backup"
+	"github.com/Dominga/cards/internal/calcheck"
+	"github.com/Dominga/cards/internal/config"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // version is set at build time with -ldflags "-X main.version=v1.2.3".

@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"cards/internal/ics"
+	"github.com/Dominga/cards/internal/ics"
 )
 
 // The endpoint as a calendar application sees it.

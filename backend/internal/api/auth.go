@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"cards/internal/auth"
-	"cards/internal/store"
-	"cards/internal/web"
-	"cards/internal/zone"
+	"github.com/Dominga/cards/internal/auth"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
+	"github.com/Dominga/cards/internal/zone"
 )
 
 // supportedLocales must match the dictionaries of the frontend.

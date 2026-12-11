@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // basicEnv is a store with one active account and an authenticator in front of it.

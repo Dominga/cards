@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"cards/internal/ics"
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/ics"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // A card without a day may stand among the reminders: it is a task with

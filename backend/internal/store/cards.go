@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"cards/internal/recur"
-	"cards/internal/zone"
+	"github.com/Dominga/cards/internal/recur"
+	"github.com/Dominga/cards/internal/zone"
 )
 
 // ErrStale is returned when a change is based on a version of the card or the

@@ -10,11 +10,11 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"cards/internal/auth"
-	"cards/internal/files"
-	"cards/internal/ics"
-	"cards/internal/store"
-	"cards/internal/web"
+	"github.com/Dominga/cards/internal/auth"
+	"github.com/Dominga/cards/internal/files"
+	"github.com/Dominga/cards/internal/ics"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
 )
 
 // Paths: the home of the calendars, and the two collections in it.

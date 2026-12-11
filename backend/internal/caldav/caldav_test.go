@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"cards/internal/ics"
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/ics"
+	"github.com/Dominga/cards/internal/store"
 )
 
 func TestAPhoneFindsItsCalendars(t *testing.T) {

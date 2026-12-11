@@ -11,11 +11,11 @@ import (
 	"os"
 	"time"
 
-	"cards/internal/api"
-	"cards/internal/backup"
-	"cards/internal/config"
-	"cards/internal/store"
-	"cards/internal/web"
+	"github.com/Dominga/cards/internal/api"
+	"github.com/Dominga/cards/internal/backup"
+	"github.com/Dominga/cards/internal/config"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
 )
 
 // App is the server: its dependencies and the HTTP handler built on them.

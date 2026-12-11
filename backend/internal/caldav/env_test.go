@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"cards/internal/auth"
-	"cards/internal/files"
-	"cards/internal/ics"
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/auth"
+	"github.com/Dominga/cards/internal/files"
+	"github.com/Dominga/cards/internal/ics"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // Every account of the installation has this password.

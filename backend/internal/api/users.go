@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
-	"cards/internal/auth"
-	"cards/internal/store"
-	"cards/internal/web"
+	"github.com/Dominga/cards/internal/auth"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
 )
 
 // userChanges is the body of the user endpoints. A nil field stays unchanged;

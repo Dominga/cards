@@ -20,7 +20,7 @@ import (
 
 	ics "github.com/emersion/go-ical"
 
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // KindEvent and KindTask are the kinds of objects, as the standard names the components.

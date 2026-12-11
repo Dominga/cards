@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"cards/migrations"
+	"github.com/Dominga/cards/migrations"
 )
 
 // migrate applies, in order, every embedded migration that is not recorded yet.

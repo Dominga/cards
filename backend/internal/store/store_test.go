@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cards/migrations"
+	"github.com/Dominga/cards/migrations"
 )
 
 // openTest returns a store in a fresh temporary directory.

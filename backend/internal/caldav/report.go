@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	"cards/internal/ics"
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/ics"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // unsupportedReport is the refusal of a REPORT the server does not speak.

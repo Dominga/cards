@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"cards/internal/ics"
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/ics"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // calendarType is the content type of every object.

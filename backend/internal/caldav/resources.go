@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"cards/internal/ics"
-	"cards/internal/store"
-	"cards/internal/zone"
+	"github.com/Dominga/cards/internal/ics"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/zone"
 )
 
 // collection is one of the calendars a client shows.

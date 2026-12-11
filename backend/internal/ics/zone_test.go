@@ -14,7 +14,7 @@ import (
 	ics "github.com/emersion/go-ical"
 	"github.com/teambition/rrule-go"
 
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // june is a fixed moment to read the zones around: the first of June 2026.

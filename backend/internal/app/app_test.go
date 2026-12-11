@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"cards/internal/config"
-	"cards/internal/recur"
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/config"
+	"github.com/Dominga/cards/internal/recur"
+	"github.com/Dominga/cards/internal/store"
 )
 
 func testConfig(env, dir string) config.Config {

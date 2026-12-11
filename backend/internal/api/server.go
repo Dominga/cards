@@ -8,12 +8,12 @@ import (
 	"net/http"
 	"time"
 
-	"cards/internal/auth"
-	"cards/internal/caldav"
-	"cards/internal/config"
-	"cards/internal/files"
-	"cards/internal/store"
-	"cards/internal/web"
+	"github.com/Dominga/cards/internal/auth"
+	"github.com/Dominga/cards/internal/caldav"
+	"github.com/Dominga/cards/internal/config"
+	"github.com/Dominga/cards/internal/files"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
 )
 
 // Login throttling: failures are counted per user name and client address.

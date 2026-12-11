@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"cards/internal/store"
-	"cards/internal/web"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
 )
 
 // Limits on what a client may write, in characters.

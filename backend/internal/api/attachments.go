@@ -16,9 +16,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cards/internal/files"
-	"cards/internal/store"
-	"cards/internal/web"
+	"github.com/Dominga/cards/internal/files"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
 )
 
 // attachmentJSON is a file on a card as the API shows it.

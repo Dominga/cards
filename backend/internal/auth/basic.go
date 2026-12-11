@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"cards/internal/store"
-	"cards/internal/web"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
 )
 
 // basicRealm names the area the credentials of a client are good for.

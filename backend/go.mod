@@ -1,4 +1,4 @@
-module cards
+module github.com/Dominga/cards
 
 go 1.27.0
 

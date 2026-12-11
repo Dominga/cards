@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // source is a database on disk with a user in it, still open as the one of a

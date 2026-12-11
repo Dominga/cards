@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"cards/internal/api"
-	"cards/internal/auth"
-	"cards/internal/config"
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/api"
+	"github.com/Dominga/cards/internal/auth"
+	"github.com/Dominga/cards/internal/config"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // installation is a server with one account, as the check needs it.

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"cards/internal/ics"
-	"cards/internal/zone"
+	"github.com/Dominga/cards/internal/ics"
+	"github.com/Dominga/cards/internal/zone"
 )
 
 // The phone asks for the time zone of a calendar in the namespace of the

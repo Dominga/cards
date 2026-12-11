@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"cards/internal/store"
+	"github.com/Dominga/cards/internal/store"
 )
 
 // proppatch answers a change to the properties of a calendar or of its home.

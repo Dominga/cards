@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"cards/internal/config"
-	"cards/internal/store"
-	"cards/internal/web"
+	"github.com/Dominga/cards/internal/config"
+	"github.com/Dominga/cards/internal/store"
+	"github.com/Dominga/cards/internal/web"
 )
 
 // A page reload or a closed tab cancels the requests it started. That is not a

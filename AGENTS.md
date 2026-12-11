@@ -16,8 +16,8 @@ there is no Docker in production.
   `deploy.sh` in the root of the repository puts a build on the server.
 - Design docs: `docs/` (Russian).
 
-The Go module path is the neutral `cards`; rename it when the repository gets
-its public home.
+The Go module path is `github.com/Dominga/cards`: the repository is published
+on GitHub under that address, and its `main` branch and its tags go there.
 
 ## Language policy
 
